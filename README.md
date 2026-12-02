@@ -436,6 +436,9 @@ dailybot kudos give --to "Jane Doe" --message "Great!" --value <company-value-uu
 
 # Machine-readable
 dailybot kudos give --to "Jane Doe" --message "Great!" --yes --json
+
+# Organization admins: give the kudos in another member's name
+dailybot kudos give --to "Jane Doe" --message "Thanks for covering my shift!" --send-as-user <user-uuid>
 ```
 
 If `--to` or `--team` matches more than one name partially, the CLI lists the ambiguous matches and exits — it never guesses. Pass the full name or a UUID to be precise. At least one of `--to` or `--team` is required.
@@ -450,6 +453,7 @@ Team kudos pass through the backend's team manager, which expands the team into 
 | `--team` | | Team name or UUID. Optional when `--to` is provided. |
 | `--message` | `-m` | Kudos message (team-visible). Required. |
 | `--value` | | Optional company value UUID. |
+| `--send-as-user` | | Give the kudos in the name of this member (user UUID). Organization admins only; the kudos rules (not to yourself, daily limits) apply to that member. |
 | `--yes` | `-y` | Skip the confirmation prompt. |
 | `--json` | | Emit machine-readable JSON to stdout. |
 

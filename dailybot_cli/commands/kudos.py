@@ -8,6 +8,7 @@ from dailybot_cli.api_client import APIError, DailyBotClient
 from dailybot_cli.commands.public_api_helpers import (
     EXIT_PERMISSION_DENIED,
     EXIT_USAGE_ERROR,
+    UUID_PATTERN,
     confirm_write,
     emit_json,
     enforce_plan_access,
@@ -27,6 +28,24 @@ from dailybot_cli.display import (
     print_pagination_footer,
 )
 
+# Server refusals of ``send_as_user`` reworded for this command. The shared
+# messages in ``ERROR_CODE_MESSAGES`` name the chat-send flags.
+SEND_AS_USER_OVERRIDES: dict[str, str] = {
+    "org_admin_required": (
+        "Giving kudos in another member's name (--send-as-user) requires organization "
+        "admin privileges. Run it with an admin account or an org admin's API key. "
+        "No kudos was given."
+    ),
+    "send_as_user_invalid_uuid": "Invalid UUID for --send-as-user.",
+    "send_as_user_not_found": (
+        "--send-as-user must be the UUID of an active member of your organization. "
+        "Run 'dailybot user list' to find it."
+    ),
+    "send_as_user_conflict": (
+        "--send-as-user can't be combined with giving the kudos as Dailybot."
+    ),
+}
+
 
 def execute_kudos_give(
     client: DailyBotClient,
@@ -40,12 +59,17 @@ def execute_kudos_give(
     json_mode: bool = False,
     receiver_uuid: str | None = None,
     receiver_name: str | None = None,
+    send_as_user: str | None = None,
 ) -> None:
     """Send kudos with already-resolved user / team receivers.
 
     ``receiver_uuid`` / ``receiver_name`` are a legacy single-user shortcut kept
     for interactive mode; new callers should use ``user_receivers`` /
     ``team_receivers`` lists of (uuid, display_name) pairs.
+
+    ``send_as_user`` gives the kudos in that member's name (org admins only).
+    The server applies the kudos rules to that member, so the local
+    "not to yourself" check compares the receivers with them, not the caller.
     """
     users: list[tuple[str, str]] = list(user_receivers or [])
     teams: list[tuple[str, str]] = list(team_receivers or [])
@@ -53,10 +77,15 @@ def execute_kudos_give(
     if receiver_uuid:
         users.append((receiver_uuid, receiver_name or receiver_uuid))
 
-    if current_uuid:
+    giver_uuid: str | None = send_as_user or current_uuid
+    if giver_uuid:
         for user_uuid, _name in users:
-            if user_uuid == current_uuid:
-                error_message: str = "You cannot give kudos to yourself."
+            if user_uuid == giver_uuid:
+                error_message: str = (
+                    "A member cannot receive kudos given in their own name."
+                    if send_as_user
+                    else "You cannot give kudos to yourself."
+                )
                 if json_mode:
                     emit_json({"error": error_message, "status": 403})
                 else:
@@ -83,9 +112,12 @@ def execute_kudos_give(
     summary_lines.append(f"Message: {message}")
     if value:
         summary_lines.append(f"Company value: {value}")
+    if send_as_user:
+        summary_lines.append(f"Given in the name of: {send_as_user}")
 
     confirm_write(summary_lines, assume_yes)
 
+    extra_fields: dict[str, Any] = {"send_as_user": send_as_user} if send_as_user else {}
     try:
         with console.status("Sending kudos..."):
             result: dict[str, Any] = client.give_kudos(
@@ -93,16 +125,19 @@ def execute_kudos_give(
                 user_uuid_receivers=[u for u, _ in users] or None,
                 team_uuid_receivers=[t for t, _ in teams] or None,
                 company_value=value,
+                **extra_fields,
             )
     except APIError as exc:
-        exit_for_api_error(exc, json_mode)
+        exit_for_api_error(
+            exc, json_mode, code_overrides=SEND_AS_USER_OVERRIDES if send_as_user else None
+        )
 
     if json_mode:
         emit_json(result)
         return
 
     label_parts: list[str] = [name for _, name in users] + [f"team {name}" for _, name in teams]
-    print_kudos_result(", ".join(label_parts) or "receiver", result)
+    print_kudos_result(", ".join(label_parts) or "receiver", result, given_as=send_as_user)
 
 
 @click.group()
@@ -139,6 +174,15 @@ def kudos() -> None:
     default=None,
     help="Optional company value UUID.",
 )
+@click.option(
+    "--send-as-user",
+    "send_as_user",
+    default=None,
+    help=(
+        "Give the kudos in the name of this member (user UUID). Admin-only; use it "
+        "only when asked to give kudos on someone else's behalf."
+    ),
+)
 @click.option("--yes", "-y", "assume_yes", is_flag=True, help="Skip the confirmation prompt.")
 @click.option("--json", "json_mode", is_flag=True, help="Emit machine-readable JSON to stdout.")
 def kudos_give(
@@ -146,6 +190,7 @@ def kudos_give(
     team_identifier: str | None,
     message: str,
     value: str | None,
+    send_as_user: str | None,
     assume_yes: bool,
     json_mode: bool,
 ) -> None:
@@ -163,7 +208,19 @@ def kudos_give(
       dailybot kudos give --to "Jane Doe" --message "Great release work!"
       dailybot kudos give --team "Engineering" --message "Shipped flawlessly"
       dailybot kudos give --to "Alice" --team "QA" --message "Both nailed it"
+      dailybot kudos give --to "Jane Doe" --message "Thanks!" --send-as-user <user-uuid>
+
+    \b
+    --send-as-user gives the kudos in another member's name (org admins only;
+    the kudos rules apply to that member).
     """
+    if send_as_user is not None and not UUID_PATTERN.match(send_as_user):
+        invalid_message: str = "Invalid UUID for --send-as-user."
+        if json_mode:
+            emit_json({"error": invalid_message, "status": 0})
+        else:
+            print_error(invalid_message)
+        raise SystemExit(EXIT_USAGE_ERROR)
     if not receiver and not team_identifier:
         message_err: str = "At least one of --to or --team is required."
         if json_mode:
@@ -208,6 +265,7 @@ def kudos_give(
         value=value,
         assume_yes=assume_yes,
         json_mode=json_mode,
+        send_as_user=send_as_user,
     )
 
 

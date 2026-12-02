@@ -1231,10 +1231,24 @@ def print_form_submit_result(form_name: str, data: dict[str, Any]) -> None:
     print_info(f"Response ID: {response_id}")
 
 
-def print_kudos_result(receiver_name: str, data: dict[str, Any]) -> None:
-    """Display the result of giving kudos."""
+def print_kudos_result(
+    receiver_name: str, data: dict[str, Any], *, given_as: str | None = None
+) -> None:
+    """Display the result of giving kudos.
+
+    ``given_as`` names the member the kudos was given in the name of
+    (``--send-as-user``); the server's ``user`` in the answer wins when present.
+    """
     kudos_id: str = resource_uuid(data) or "N/A"
     print_success(f"Kudos sent to {receiver_name}")
+    if given_as:
+        giver: Any = data.get("user")
+        giver_label: str = given_as
+        if isinstance(giver, dict):
+            giver_label = str(giver.get("full_name") or giver.get("name") or given_as)
+        elif isinstance(giver, str) and giver:
+            giver_label = giver
+        print_info(f"Given in the name of: {plain_text(giver_label)}")
     print_info(f"Kudos ID: {kudos_id}")
 
 

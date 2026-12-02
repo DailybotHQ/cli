@@ -2273,6 +2273,7 @@ class DailyBotClient:
         user_uuid_receivers: list[str] | None = None,
         team_uuid_receivers: list[str] | None = None,
         company_value: str | None = None,
+        send_as_user: str | None = None,
     ) -> dict[str, Any]:
         """POST /v1/kudos/
 
@@ -2280,6 +2281,9 @@ class DailyBotClient:
         validation) plus the type-specific ``users_receivers`` / ``teams_receivers``
         lists the server uses to expand teams into their members. At least one
         receiver must be present — the backend rejects an empty set.
+
+        ``send_as_user`` (a member UUID, org admins only) gives the kudos in that
+        member's name. It is sent only when set, so the default body is unchanged.
         """
         payload: dict[str, Any] = {"content": content}
         receivers: list[str] = [*(user_uuid_receivers or []), *(team_uuid_receivers or [])]
@@ -2291,6 +2295,8 @@ class DailyBotClient:
             payload["teams_receivers"] = team_uuid_receivers
         if company_value:
             payload["company_value"] = company_value
+        if send_as_user is not None:
+            payload["send_as_user"] = send_as_user
         response: httpx.Response = self._request(
             "POST",
             f"{self.api_url}/v1/kudos/",
