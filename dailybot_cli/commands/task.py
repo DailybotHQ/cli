@@ -2062,9 +2062,9 @@ def task_delete(
     """Archive a task. An alias of `task archive` — nothing is destroyed.
 
     \b
-    The server treats DELETE on a task as an archive: it is reversible and audited
-    as `task.archived`. This command says "archived" for that reason, and names
-    the restore path, rather than implying a deletion that does not happen.
+    This command posts to the archive door, so the task is archived: it is
+    reversible with `task restore` and audited as `task.archived`. (The API's own
+    DELETE on a task now moves it to a trash instead; this command does not use it.)
 
     \b
     Examples:
