@@ -9,6 +9,15 @@ Do not edit it by hand — your edits will be overwritten on the next release.
 
 <!-- version list -->
 
+## v3.31.1 (2026-12-03)
+
+### Continuous Integration
+
+- Pin AI Diff Reviewer v3.4.0 for the Action and the vendored skill
+  ([#159](https://github.com/DailybotHQ/cli/pull/159),
+  [`f053051`](https://github.com/DailybotHQ/cli/commit/f05305177c483da3e9c39cb5d1d24e938936f657))
+
+
 ## v3.31.0 (2026-12-03)
 
 ### Bug Fixes
