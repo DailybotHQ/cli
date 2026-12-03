@@ -92,6 +92,12 @@ class TestCommand:
         assert "in their own name" in result.output
         client.give_kudos.assert_not_called()
 
+    def test_the_own_name_check_ignores_uuid_case(self, client: MagicMock) -> None:
+        client.list_users.return_value = [{"uuid": RECEIVER, "full_name": "Jane Doe"}]
+        result: Result = _give("--send-as-user", RECEIVER.upper())
+        assert result.exit_code == 4
+        client.give_kudos.assert_not_called()
+
     def test_an_admin_may_give_the_caller_kudos_in_another_name(self, client: MagicMock) -> None:
         client.list_users.return_value = [{"uuid": CALLER, "full_name": "Jane Doe"}]
         result: Result = _give("--send-as-user", GIVER)

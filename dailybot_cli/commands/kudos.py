@@ -85,7 +85,7 @@ def execute_kudos_give(
     giver_uuid: str | None = send_as_user or current_uuid
     if giver_uuid:
         for user_uuid, _name in users:
-            if user_uuid == giver_uuid:
+            if user_uuid.lower() == giver_uuid.lower():
                 error_message: str = (
                     "A member cannot receive kudos given in their own name."
                     if send_as_user
