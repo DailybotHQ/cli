@@ -74,6 +74,11 @@ _DURATION_RE: re.Pattern[str] = re.compile(r"^(?:(\d+)([smhd]))+$")
 _DURATION_PART_RE: re.Pattern[str] = re.compile(r"(\d+)([smhd])")
 
 _FEATURE_DISABLED_CODE: str = "feature_disabled"
+_NAME_TAKEN_CODE: str = "name_taken"
+_NAME_TAKEN_MESSAGE: str = (
+    "Another person already owns an agent with this name. Pick a different name "
+    'for yours: dailybot agent connect "<another name>"'
+)
 _NOT_CONNECTED_MESSAGE: str = (
     "This agent is not connected to Dailybot yet. Run: "
     'dailybot agent connect "<agent name>" (after dailybot login)'
@@ -179,6 +184,11 @@ def _exit_for_messenger_error(exc: APIError, json_mode: bool) -> NoReturn:
             )
         else:
             message = "Your Dailybot session has expired. Run: dailybot login"
+    elif code == _NAME_TAKEN_CODE:
+        # 409: the name belongs to someone else's agent — a conflict the caller fixes
+        # by choosing another name, like a bad flag value.
+        exit_code = EXIT_USAGE_ERROR
+        message = _NAME_TAKEN_MESSAGE
     elif code == _FEATURE_DISABLED_CODE:
         exit_code = EXIT_PERMISSION_DENIED
         message = _MESSAGING_OFF_MESSAGE
@@ -220,7 +230,9 @@ def agent_connect(
 
     Needs `dailybot login`. The agent acts in your organization and you are its
     owner. Running it again with the same NAME reuses the agent and replaces the
-    stored credential with a fresh one. The credential is saved with mode 600 and
+    stored credential with a fresh one (an agent keeps at most 5 live credentials;
+    the oldest is revoked). A name another person's agent already uses is refused
+    (exit 2); a paused agent is refused (exit 4). The credential is saved with mode 600 and
     never printed; only its prefix is shown.
 
     \b
@@ -485,7 +497,8 @@ def agent_replies(
     """Show the answers people sent this agent since the last call.
 
     The position is remembered per profile, so each call returns only new
-    replies. Without --wait it returns at once.
+    replies; the very first call returns the last 7 days. Without --wait it
+    returns at once.
 
     \b
     Examples:

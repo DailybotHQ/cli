@@ -369,6 +369,7 @@ AGENT_TOKEN_SCHEME: str = "Agent"
 AGENT_TOKEN_PREFIX: str = "dbagt_"
 AGENT_CREDENTIAL_MODE: str = "agent"
 MESSENGER_MAX_WAIT_SECS: int = 25  # the server's long-poll ceiling for /replies/
+MESSENGER_REPLIES_PAGE_LIMIT: int = 50  # the server's page ceiling for /replies/
 # The ask body names the person with this field (participant id `usr_…` or email).
 MESSENGER_ASK_PERSON_FIELD: str = "person"
 
@@ -2759,7 +2760,7 @@ class DailyBotClient:
         room for the whole wait.
         """
         bounded: int = max(0, min(int(wait), MESSENGER_MAX_WAIT_SECS))
-        params: dict[str, Any] = {"wait": bounded}
+        params: dict[str, Any] = {"wait": bounded, "limit": MESSENGER_REPLIES_PAGE_LIMIT}
         if after:
             params["after"] = after
         return self._agent_credential_request(

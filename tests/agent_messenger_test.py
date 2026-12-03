@@ -139,7 +139,7 @@ class TestMessengerWire:
             get.return_value = _response(200, {"results": [], "next_cursor": "c_2"})
             client.messenger_replies(TOKEN, after="c_1", wait=600)
         kwargs: dict[str, Any] = get.call_args.kwargs
-        assert kwargs["params"] == {"wait": 25, "after": "c_1"}
+        assert kwargs["params"] == {"wait": 25, "limit": 50, "after": "c_1"}
         assert kwargs["timeout"] == client.timeout + 25
 
     def test_connect_uses_login_session_never_the_key(self) -> None:
@@ -229,6 +229,32 @@ class TestConnect:
             result = runner.invoke(cli, ["agent", "connect", "Bot", "--json"])
         assert result.exit_code == 4
         assert json.loads(result.output)["code"] == "feature_disabled"
+
+    def test_name_taken_by_someone_else(self, runner: CliRunner) -> None:
+        client: MagicMock = _client_mock()
+        client.messenger_connect.side_effect = APIError(
+            409, "Taken.", code="name_taken", credential="bearer"
+        )
+        with (
+            patch(f"{MODULE}.get_person_token", return_value="login"),
+            patch(f"{MODULE}.DailyBotClient", return_value=client),
+        ):
+            result = runner.invoke(cli, ["agent", "connect", "Bot"])
+        assert result.exit_code == 2
+        assert "different name" in " ".join(result.output.split())
+
+    def test_paused_agent(self, runner: CliRunner) -> None:
+        client: MagicMock = _client_mock()
+        client.messenger_connect.side_effect = APIError(
+            403, "This agent is paused.", code="forbidden", credential="bearer"
+        )
+        with (
+            patch(f"{MODULE}.get_person_token", return_value="login"),
+            patch(f"{MODULE}.DailyBotClient", return_value=client),
+        ):
+            result = runner.invoke(cli, ["agent", "connect", "Bot"])
+        assert result.exit_code == 4
+        assert "paused" in result.output
 
     def test_rejects_answer_without_agent_token(self, runner: CliRunner) -> None:
         client: MagicMock = _client_mock()
