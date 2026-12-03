@@ -761,7 +761,7 @@ You do not need to author the Final Review manually; `/dwp-create` adds it to ev
 
 ### AI Diff Reviewer (Flow B — dual-surface)
 
-This repo opts into the DWP **AI Diff Reviewer** addon ([`DailybotHQ/ai-diff-reviewer`](https://github.com/DailybotHQ/ai-diff-reviewer) **v3**, pinned to `v3.3.16` for both the vendored skill and the Action):
+This repo opts into the DWP **AI Diff Reviewer** addon ([`DailybotHQ/ai-diff-reviewer`](https://github.com/DailybotHQ/ai-diff-reviewer) **v3**, pinned to `v3.4.0` for both the vendored skill and the Action):
 
 | Surface | What | How |
 |---------|------|-----|
