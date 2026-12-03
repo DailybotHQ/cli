@@ -370,6 +370,7 @@ AGENT_TOKEN_PREFIX: str = "dbagt_"
 AGENT_CREDENTIAL_MODE: str = "agent"
 MESSENGER_MAX_WAIT_SECS: int = 25  # the server's long-poll ceiling for /replies/
 MESSENGER_REPLIES_PAGE_LIMIT: int = 50  # the server's page ceiling for /replies/
+MESSAGING_CONVERSATIONS_PATH: str = "/v1/messaging/conversations/"
 # The ask body names the person with this field (participant id `usr_…` or email).
 MESSENGER_ASK_PERSON_FIELD: str = "person"
 
@@ -2695,6 +2696,7 @@ class DailyBotClient:
         json: dict[str, Any] | None = None,
         params: dict[str, Any] | None = None,
         timeout: float | None = None,
+        base_path: str = MESSAGING_AGENTS_PATH,
     ) -> dict[str, Any]:
         """One request as the agent (`Authorization: Agent <token>`), no fallback."""
         headers: dict[str, str] = _base_headers()
@@ -2709,7 +2711,7 @@ class DailyBotClient:
         if params is not None:
             kwargs["params"] = params
         response: httpx.Response = self._dispatch_guarded(
-            method, f"{self.api_url}{MESSAGING_AGENTS_PATH}{path}", **kwargs
+            method, f"{self.api_url}{base_path}{path}", **kwargs
         )
         return self._handle_messaging_response(response)
 
@@ -2769,6 +2771,32 @@ class DailyBotClient:
             agent_token,
             params=params,
             timeout=self.timeout + bounded,
+        )
+
+    def messenger_post(
+        self,
+        agent_token: str,
+        conversation_id: str,
+        text: str,
+        parent_message_id: str | None = None,
+        client_id: str | None = None,
+    ) -> dict[str, Any]:
+        """POST /v1/messaging/conversations/{id}/messages/ as the agent.
+
+        Answers a discussion mention (24 hours, at most 3 messages); anything else
+        answers ``404 not_found``. ``client_id`` makes a retry return the original.
+        """
+        if not TASKS_PATH_SEGMENT_RE.fullmatch(conversation_id or ""):
+            raise _invalid_identifier()
+        payload: dict[str, Any] = {"client_id": client_id or str(uuid.uuid4()), "text": text}
+        if parent_message_id:
+            payload["parent_message_id"] = parent_message_id
+        return self._agent_credential_request(
+            "POST",
+            f"{conversation_id}/messages/",
+            agent_token,
+            json=payload,
+            base_path=MESSAGING_CONVERSATIONS_PATH,
         )
 
     def messenger_webhook_get(self, agent_token: str) -> dict[str, Any]:

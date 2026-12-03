@@ -14,6 +14,7 @@ from dailybot_cli.commands.agent_messenger import (
     agent_connect,
     agent_me,
     agent_replies,
+    agent_reply,
     webhook_remove,
     webhook_set,
     webhook_show,
@@ -1147,6 +1148,7 @@ agent.add_command(agent_connect)
 agent.add_command(agent_me)
 agent.add_command(agent_ask)
 agent.add_command(agent_replies)
+agent.add_command(agent_reply)
 agent_webhook.add_command(webhook_set)
 agent_webhook.add_command(webhook_show)
 agent_webhook.add_command(webhook_remove)

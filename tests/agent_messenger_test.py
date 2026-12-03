@@ -12,7 +12,7 @@ import pytest
 from click.testing import CliRunner
 
 from dailybot_cli.api_client import APIError, DailyBotClient
-from dailybot_cli.commands.agent_messenger import EXIT_ASK_TIMED_OUT
+from dailybot_cli.commands.agent_messenger import EXIT_ASK_TIMED_OUT, EXIT_REPLY_WINDOW_CLOSED
 from dailybot_cli.config import (
     get_messenger_credential,
     save_messenger_credential,
@@ -522,3 +522,102 @@ class TestDuration:
 
         with pytest.raises(click.BadParameter):
             DURATION.convert(raw, None, None)
+
+
+MENTION: dict[str, Any] = {
+    "id": "msg_9",
+    "kind": "discussion_mention",
+    "conversation_id": "cnv_7",
+    "question_id": None,
+    "from": {"id": "usr_1", "name": "Jane Doe"},
+    "text": "@Release bot is ENG-142 safe to ship?",
+    "choice": None,
+    "created_at": "2026-12-03T10:00:00Z",
+    "reply_to": "msg_9",
+    "item": {
+        "type": "task",
+        "id": "tsk_1",
+        "key": "ENG-142",
+        "title": "Ship the API",
+        "status": "In progress",
+        "link": "https://app.example.com/t/ENG-142",
+    },
+    "reply_until": "2026-12-04T10:00:00Z",
+    "replies_left": 3,
+}
+
+
+class TestDiscussionMentions:
+    def test_replies_show_the_mention_card(self, runner: CliRunner) -> None:
+        _connected()
+        client: MagicMock = _client_mock()
+        client.messenger_replies.side_effect = [
+            {"results": [MENTION], "next_cursor": "c_1"},
+            {"results": [], "next_cursor": "c_1"},
+        ]
+        with patch(f"{MODULE}.DailyBotClient", return_value=client):
+            result = runner.invoke(cli, ["agent", "replies"])
+        assert result.exit_code == 0, result.output
+        for expected in (
+            "discussion_mention",
+            "ENG-142 Ship the API",
+            "In progress",
+            "https://app.example.com/t/ENG-142",
+            "Jane Doe",
+            "3 replies left",
+            "2026-12-04T10:00:00Z",
+            "cnv_7",
+        ):
+            assert expected in result.output, expected
+
+    def test_replies_json_passes_mention_fields_through(self, runner: CliRunner) -> None:
+        _connected()
+        client: MagicMock = _client_mock()
+        client.messenger_replies.side_effect = [
+            {"results": [MENTION], "next_cursor": "c_1"},
+            {"results": [], "next_cursor": "c_1"},
+        ]
+        with patch(f"{MODULE}.DailyBotClient", return_value=client):
+            result = runner.invoke(cli, ["agent", "replies", "--json"])
+        assert json.loads(result.output)["results"][0] == MENTION
+
+    def test_reply_posts_with_parent(self, runner: CliRunner) -> None:
+        _connected()
+        client: MagicMock = _client_mock()
+        client.messenger_post.return_value = {"id": "msg_10"}
+        with patch(f"{MODULE}.DailyBotClient", return_value=client):
+            result = runner.invoke(
+                cli, ["agent", "reply", "cnv_7", "Yes, tests are green.", "--reply-to", "msg_9"]
+            )
+        assert result.exit_code == 0, result.output
+        client.messenger_post.assert_called_once_with(
+            TOKEN, "cnv_7", "Yes, tests are green.", parent_message_id="msg_9"
+        )
+
+    def test_reply_window_closed(self, runner: CliRunner) -> None:
+        _connected()
+        client: MagicMock = _client_mock()
+        client.messenger_post.side_effect = APIError(404, "Not found.", code="not_found")
+        with patch(f"{MODULE}.DailyBotClient", return_value=client):
+            result = runner.invoke(cli, ["agent", "reply", "cnv_7", "Late answer", "--json"])
+        assert result.exit_code == EXIT_REPLY_WINDOW_CLOSED
+        assert "24 hours" in json.loads(result.output)["error"]
+
+    def test_post_wire(self) -> None:
+        client: DailyBotClient = DailyBotClient(api_url=API, token="login", api_key="key")
+        with patch("dailybot_cli.api_client.httpx.post") as post:
+            post.return_value = _response(201, {"id": "msg_10"})
+            client.messenger_post(TOKEN, "cnv_7", "Hi", parent_message_id="msg_9")
+        assert post.call_args.args[0] == f"{API}/v1/messaging/conversations/cnv_7/messages/"
+        kwargs: dict[str, Any] = post.call_args.kwargs
+        assert kwargs["headers"]["Authorization"] == f"Agent {TOKEN}"
+        body: dict[str, Any] = kwargs["json"]
+        assert body["text"] == "Hi"
+        assert body["parent_message_id"] == "msg_9"
+        assert len(body["client_id"]) == 36
+
+    def test_post_refuses_path_tricks(self) -> None:
+        client: DailyBotClient = DailyBotClient(api_url=API, token=None, api_key=None)
+        with patch("dailybot_cli.api_client.httpx.post") as post, pytest.raises(APIError):
+            client.messenger_post(TOKEN, "../agents/me", "Hi")
+        post.assert_not_called()

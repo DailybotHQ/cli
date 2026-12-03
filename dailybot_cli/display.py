@@ -2950,10 +2950,13 @@ def print_messenger_reply(reply: dict[str, Any]) -> None:
     created: Any = reply.get("created_at")
     if created:
         header.append(f"  {_neutralize(str(created))}", style="dim")
+    header.append(f"  {_neutralize(str(reply.get('kind') or 'reply'))}", style="dim")
     question_id: Any = reply.get("question_id")
     if question_id:
         header.append(f"  question {_neutralize(str(question_id))}", style="dim")
     console.print(header)
+    if reply.get("kind") == "discussion_mention":
+        _print_mention_card(reply)
     choice: Any = reply.get("choice")
     if isinstance(choice, dict) and choice.get("label") is not None:
         console.print(Text.assemble(("  Choice: ", "bold"), _neutralize(str(choice.get("label")))))
@@ -2962,6 +2965,32 @@ def print_messenger_reply(reply: dict[str, Any]) -> None:
         body: Text = _message_text(text)
         body.pad_left(2)
         console.print(body)
+
+
+def _print_mention_card(reply: dict[str, Any]) -> None:
+    """A discussion mention: the item, the conversation to answer in, and the window."""
+    item: Any = reply.get("item")
+    line: Text = Text("  Mentioned you in a discussion", style="bold magenta")
+    if isinstance(item, dict):
+        label: str = " ".join(
+            _neutralize(str(part)) for part in (item.get("key"), item.get("title")) if part
+        )
+        if label:
+            line.append(f": {label}", style="bold")
+        if item.get("status"):
+            line.append(f"  ({_neutralize(str(item['status']))})", style="dim")
+    console.print(line)
+    if isinstance(item, dict) and item.get("link"):
+        console.print(Text(f"  {_neutralize(str(item['link']))}", style="cyan"))
+    window: Text = Text("  ", style="dim")
+    window.append(f"conversation {_neutralize(str(reply.get('conversation_id') or ''))}")
+    if reply.get("reply_to"):
+        window.append(f"  reply-to {_neutralize(str(reply['reply_to']))}")
+    if reply.get("replies_left") is not None:
+        window.append(f"  {_neutralize(str(reply['replies_left']))} replies left")
+    if reply.get("reply_until"):
+        window.append(f"  until {_neutralize(str(reply['reply_until']))}")
+    console.print(window)
 
 
 def print_messenger_replies(replies: list[dict[str, Any]]) -> None:

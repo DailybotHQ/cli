@@ -60,6 +60,10 @@ from dailybot_cli.display import (
 # 124 is the exit status `timeout(1)` uses for the same condition.
 EXIT_ASK_TIMED_OUT: int = 124
 EXIT_GENERIC_ERROR: int = 1
+# `agent reply`: the discussion no longer takes this agent's messages (24 hours
+# after the mention, or its 3 replies are used). Its own code so an agent stops
+# retrying instead of reading it as "not found".
+EXIT_REPLY_WINDOW_CLOSED: int = 12
 
 ASK_MIN_OPTIONS: int = 2
 ASK_MAX_OPTIONS: int = 6
@@ -75,6 +79,10 @@ _DURATION_RE: re.Pattern[str] = re.compile(r"^(?:(\d+)([smhd]))+$")
 _DURATION_PART_RE: re.Pattern[str] = re.compile(r"(\d+)([smhd])")
 
 _FEATURE_DISABLED_CODE: str = "feature_disabled"
+_REPLY_WINDOW_CLOSED_MESSAGE: str = (
+    "This agent can no longer post there: a mention allows at most 3 replies within "
+    "24 hours, and only in the discussion that mentioned it."
+)
 _NAME_TAKEN_CODE: str = "name_taken"
 _NAME_TAKEN_MESSAGE: str = (
     "Another person already owns an agent with this name. Pick a different name "
@@ -578,6 +586,67 @@ def agent_replies(
         emit_json({"results": replies, "next_cursor": cursor})
         return
     print_messenger_replies(replies)
+
+
+# --- reply to a discussion mention ---------------------------------------------
+
+
+@click.command(name="reply")
+@click.argument("conversation_id")
+@click.argument("text")
+@click.option(
+    "--reply-to",
+    "reply_to",
+    default=None,
+    help="The message to answer (the mention's reply_to), as a thread reply.",
+)
+@click.option("--profile", "-p", default=None, help="Profile whose credential to use.")
+@click.option("--json", "json_mode", is_flag=True, default=False, help="Machine-readable output.")
+@click.pass_context
+def agent_reply(
+    ctx: click.Context,
+    conversation_id: str,
+    text: str,
+    reply_to: str | None,
+    profile: str | None,
+    json_mode: bool,
+) -> None:
+    """Answer someone who @-mentioned this agent in an item's discussion.
+
+    Everyone who can see the item reads the answer, under the agent's name.
+    A mention allows at most 3 messages within 24 hours (see `replies_left` and
+    `reply_until` in `dailybot agent replies`).
+
+    \b
+    Exit codes:
+      0   posted
+      12  the window is closed (24 hours passed, or the 3 replies are used)
+      3   not connected, or the agent credential was refused
+
+    \b
+    Example:
+      dailybot agent reply cnv_123 "ENG-142 is blocked on the API review." \\
+        --reply-to msg_456
+    """
+    slug: str = _profile_slug(ctx, profile)
+    client, token = _agent_context(slug, json_mode)
+    try:
+        message: dict[str, Any] = client.messenger_post(
+            token, conversation_id, text, parent_message_id=reply_to
+        )
+    except APIError as exc:
+        if exc.status_code == 404:
+            _fail(
+                _REPLY_WINDOW_CLOSED_MESSAGE,
+                EXIT_REPLY_WINDOW_CLOSED,
+                json_mode,
+                exc.code or "not_found",
+            )
+        _exit_for_messenger_error(exc, json_mode)
+    if json_mode:
+        emit_json(message)
+        return
+    print_success("Reply posted.")
 
 
 # --- webhook (agent credential) ------------------------------------------------
