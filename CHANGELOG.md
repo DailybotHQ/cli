@@ -9,6 +9,35 @@ Do not edit it by hand — your edits will be overwritten on the next release.
 
 <!-- version list -->
 
+## v3.30.0 (2026-12-03)
+
+### Bug Fixes
+
+- **cli**: Compare the kudos giver UUID without case
+  ([#158](https://github.com/DailybotHQ/cli/pull/158),
+  [`c08b844`](https://github.com/DailybotHQ/cli/commit/c08b844403633b636e350c37dd6695a13cc22181))
+
+- **cli**: Confirm the kudos giver before naming them
+  ([#158](https://github.com/DailybotHQ/cli/pull/158),
+  [`c08b844`](https://github.com/DailybotHQ/cli/commit/c08b844403633b636e350c37dd6695a13cc22181))
+
+- **cli**: Send_as_user_conflict also covers anonymous kudos
+  ([#158](https://github.com/DailybotHQ/cli/pull/158),
+  [`c08b844`](https://github.com/DailybotHQ/cli/commit/c08b844403633b636e350c37dd6695a13cc22181))
+
+### Documentation
+
+- **cli**: Task delete help no longer says the API treats DELETE as an archive
+  ([#158](https://github.com/DailybotHQ/cli/pull/158),
+  [`c08b844`](https://github.com/DailybotHQ/cli/commit/c08b844403633b636e350c37dd6695a13cc22181))
+
+### Features
+
+- **cli**: Give kudos in another member's name with --send-as-user
+  ([#158](https://github.com/DailybotHQ/cli/pull/158),
+  [`c08b844`](https://github.com/DailybotHQ/cli/commit/c08b844403633b636e350c37dd6695a13cc22181))
+
+
 ## v3.29.6 (2026-11-25)
 
 ### Bug Fixes
