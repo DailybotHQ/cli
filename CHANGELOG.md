@@ -9,6 +9,46 @@ Do not edit it by hand — your edits will be overwritten on the next release.
 
 <!-- version list -->
 
+## v3.31.0 (2026-12-03)
+
+### Bug Fixes
+
+- **agent**: Align the messenger with the shipped API contract
+  ([#163](https://github.com/DailybotHQ/cli/pull/163),
+  [`6d151cf`](https://github.com/DailybotHQ/cli/commit/6d151cf523762da7d2e2a6bdcbbe830f205e00a4))
+
+- **agent**: Messenger cursor, host and JSON-mode fixes from review
+  ([#163](https://github.com/DailybotHQ/cli/pull/163),
+  [`6d151cf`](https://github.com/DailybotHQ/cli/commit/6d151cf523762da7d2e2a6bdcbbe830f205e00a4))
+
+- **agent**: Messenger waits never spin or overshoot; secret only on webhook set
+  ([#163](https://github.com/DailybotHQ/cli/pull/163),
+  [`6d151cf`](https://github.com/DailybotHQ/cli/commit/6d151cf523762da7d2e2a6bdcbbe830f205e00a4))
+
+- **agent**: Read the agent from the shipped connect and me shapes
+  ([#163](https://github.com/DailybotHQ/cli/pull/163),
+  [`6d151cf`](https://github.com/DailybotHQ/cli/commit/6d151cf523762da7d2e2a6bdcbbe830f205e00a4))
+
+### Features
+
+- **agent**: Message people as an agent — connect, ask, replies and a signed webhook
+  ([#163](https://github.com/DailybotHQ/cli/pull/163),
+  [`6d151cf`](https://github.com/DailybotHQ/cli/commit/6d151cf523762da7d2e2a6bdcbbe830f205e00a4))
+
+
+## v3.30.1 (2026-12-03)
+
+### Bug Fixes
+
+- **chat**: Bot_message_id is update-only; never invent one
+  ([#164](https://github.com/DailybotHQ/cli/pull/164),
+  [`78f2cd6`](https://github.com/DailybotHQ/cli/commit/78f2cd615f00c19ffdd9ed32207d6d101f09fd76))
+
+- **chat**: Refuse any bot_message_id key on send; README splits CLI vs API refusal
+  ([#164](https://github.com/DailybotHQ/cli/pull/164),
+  [`78f2cd6`](https://github.com/DailybotHQ/cli/commit/78f2cd615f00c19ffdd9ed32207d6d101f09fd76))
+
+
 ## v3.30.0 (2026-12-03)
 
 ### Bug Fixes

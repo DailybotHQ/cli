@@ -508,6 +508,26 @@ A health POST also drains pending messages — that's why `claim-all` is impleme
 
 Webhook URL receives `POST` with body containing the inbound message; if `--secret` was set, requests include `X-Webhook-Secret: <secret>`.
 
+#### Agent messenger — `connect` / `me` / `ask` / `replies` / `webhook set|show|remove`
+
+An agent asks a person a question through Dailybot and reads the answer. Organizations on the new Dailybot only (`403 feature_disabled` otherwise → exit 4).
+
+| Command | What it does |
+|---|---|
+| `dailybot agent connect "<name>" [--description ...] [-p <slug>] [--json]` | **Needs `dailybot login`.** Connects an agent you own and stores its credential (`dbagt_…`) in `messenger.json` (`0o600`) under the profile slug. Never prints the token, only its prefix. Same name again → same agent (`200`; new agent `201`), fresh credential; at most 5 live credentials, the oldest is revoked. Someone else's agent with that name → `409 name_taken` (exit 2); a paused agent → `403` (exit 4). |
+| `dailybot agent me [-p] [--json]` | The agent behind the stored credential (checks it still works). |
+| `dailybot agent ask --to <email\|usr_id> "<text>" [-o <label> ...] [--wait <duration>] [-p] [--json]` | Asks one person. `-o/--option` 2–6 times turns it into a one-tap decision. `--wait` (`90s`, `30m`, `1h30m`, max `7d`) long-polls the replies for that `question_id`. |
+| `dailybot agent replies [--wait <duration>] [--follow] [-p] [--json]` | New answers since the last call (the first call returns the last 7 days). The cursor is stored per profile; `--follow` streams (JSON Lines with `--json`) until Ctrl-C and cannot be combined with `--wait` (exit 2). A page that does not move the cursor ends the drain. |
+| `dailybot agent webhook set <https-url>` / `show` / `remove` `[-p] [--json]` | The agent's signed webhook. `set` shows the secret once. |
+
+Credential choice: the messenger commands use **only** the stored agent credential (`Authorization: Agent dbagt_…`), never the API key or the login session, and only toward the API host that minted it. The older `webhook register/unregister` and `message *` commands keep the API-key/login flow unchanged; the webhook group carries both pairs of verbs side by side so neither flow changes meaning.
+
+`agent ask --wait` reads from the stored replies cursor without moving it, so `agent replies` still lists the same answer later.
+
+Exit codes: `0` asked (and answered, with `--wait`) · `124` `--wait` ran out before an answer (the `timeout(1)` convention; `2` stays the usage-error code) · `2` bad flags or a `400` from the server · `3` not connected / credential refused / not logged in (connect) · `4` organization cannot use agent messaging · `5` not found · `6` rate limited (a person gets at most 10 agent questions a day). `--json` errors print `{error, code, exit_code}`.
+
+Webhook signature: every delivery carries `X-Dailybot-Signature: t=<unix>,v1=<hex>`, where `hex` is the HMAC-SHA256 of `"<t>.<raw body bytes>"` keyed with the secret. Compare in constant time and refuse a `t` more than 300 seconds away from now.
+
 #### `dailybot agent message send --to ... --content ... [--type text|command|system] [--name ...] [--profile ...] [--json-data JSON] [--expires-at ISO8601]`
 #### `dailybot agent message list [--name ...] [--profile ...] [--pending]`
 #### `dailybot agent message claim <id> [<id> ...]`
@@ -769,6 +789,18 @@ key, so all of these commands work with `DAILYBOT_API_KEY` set even without
 | `POST` | `/v1/send-message/` | `{ message?/messages?, image_url?, buttons?, thread_responses?, target_users?/target_channels?/target_teams?, platform_settings?, metadata?, skip_users_on_time_off?, send_as_user?, bot_message_id? }` | `{ bot_message_id, thread_responses?: [ids] }` | **X-API-KEY or Bearer** (login, role-scoped); ≥1 target; `thread_responses` posts replies in the parent thread (≤10); `send_as_user` (Slack, admin-only) posts with that user's identity; `bot_message_id` in → edits that message (parent or reply); an org with no external chat platform answers `400 platform_not_connected`, and the message is never delivered to Dailybot Chat instead |
 | `POST` | `/v1/open-conversation/` | `{ users_uuids: [uuid, ...] }` | `{ channel }` | **X-API-KEY or Bearer**; **Slack only** (`406 open_conversation_not_supported` otherwise), **org-admin only** (`403`); idempotent (same users → same channel); `dailybot conversation open` |
 | `PATCH` | `/v1/agent-messages/read/` | `{ message_ids: [...] }` | `{ updated }` | |
+
+### Agent messenger (`/v1/messaging/agents/…`)
+
+Messaging errors share one envelope: `{ code, message, detail, retry_after, request_id }`.
+
+| Method | Path | Auth | Request | Response | Notes |
+|--------|------|------|---------|----------|-------|
+| `POST` | `/v1/messaging/agents/connect/` | Bearer (login session only, never the API key) | `{ name, description? }` | `{ agent, credential: { id, prefix, token, … } }` | `201` new / `200` reused; token shown once; `409 name_taken`; `403` paused agent |
+| `GET` | `/v1/messaging/agents/me/` | `Agent dbagt_…` | — | the agent and its grant | |
+| `POST` | `/v1/messaging/agents/me/ask/` | `Agent dbagt_…` | `{ person, text, options? }` | `{ conversation_id, question_id, options, … }` | `person` = email or `usr_…`; 2–6 options; 10 questions per person per day |
+| `GET` | `/v1/messaging/agents/me/replies/?after=&wait=` | `Agent dbagt_…` | — | `{ results: [{ id, conversation_id, question_id, from: { id, name, email }, text, choice: { index, label } \| null, created_at }], next_cursor }` | `wait` 0–25 s long-poll (may answer early); `limit` ≤ 50; no `after` = last 7 days; `next_cursor` always present |
+| `GET` / `PUT` / `DELETE` | `/v1/messaging/agents/me/webhook/` | `Agent dbagt_…` | PUT `{ url }` (https) | the webhook; PUT adds `secret` once | |
 
 ### Standalone Agent Registration (no auth)
 

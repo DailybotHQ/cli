@@ -603,6 +603,21 @@ Once installed, your agent **auto-routes by intent** — "report this to Dailybo
 
 > This repo **dogfoods** the skill: the pack is vendored at [`.agents/skills/dailybot/`](.agents/skills/dailybot/) so any agent working on the CLI uses it too.
 
+### Ask a person and wait for the answer
+
+An agent can ask you (or a teammate) a question through Dailybot and wait for the reply — a one-tap decision when you give options. Organizations on the new Dailybot only.
+
+```bash
+dailybot login                                   # once, as the person who owns the agent
+dailybot agent connect "Release bot"             # once: stores the agent credential (mode 600)
+
+dailybot agent ask --to me@example.com "Deploy to production now?" \
+  --option Yes --option "Not yet" --wait 30m --json   # exit 0 answered, 124 timed out
+
+dailybot agent replies --wait 10m                # answers since the last call
+dailybot agent webhook set https://my-agent.example.com/dailybot   # or get them pushed (signed)
+```
+
 ### Quick start (interactive)
 
 If you only do one thing on a fresh install, run:
@@ -1096,7 +1111,7 @@ Works headless for agents (`--json` prints the `bot_message_id`).
 | Command | Description |
 |---------|-------------|
 | `dailybot chat send` | Send a bot message to users (`-u`), channels (`-c`, a channel id or a qualified `slack:<id>` / `<platform-id>:<id>`), and/or teams (`-t`) |
-| `dailybot chat update <bot_message_id>` | Edit a previously sent message (parent **or** a thread reply) |
+| `dailybot chat update <bot_message_id>` | Edit a previously sent message (parent **or** a thread reply) by the id a send returned — never an id you make up |
 | `dailybot conversation open` | Open (or reuse) a Slack group DM with the bot; optionally post a message (`-m`) |
 
 ```bash
@@ -1157,6 +1172,15 @@ dailybot chat send --payload-json '{"target_channels":["C0"],"messages":[{"messa
 interactive mode (`dailybot` with no args) does this for you: it lists people
 to pick from. Channels are always given by id.
 
+**New message vs. edit:** `chat send` always posts a new message — Dailybot
+creates its id and returns it as `bot_message_id`. Keep that id only to edit the
+message later with `chat update <bot_message_id>` (within 72h). Never invent a
+`bot_message_id`: it is update-only. `chat send --payload-json` with a
+`bot_message_id` key is refused by the CLI before anything is sent, and
+`chat update` with an id Dailybot did not create is refused by the API
+(`400 unknown_bot_message_id`). To tag a message with your own reference, use
+`--metadata`.
+
 **Threads & editing:** `--thread-message` (repeatable, max 10) posts replies
 inside the parent's thread in a single call. Each reply gets its own
 `bot_message_id` in the response, so `chat update <id>` edits the parent or any
@@ -1213,6 +1237,11 @@ same delivery path as `chat send`).
 | `dailybot agent register` | Register a new agent and organization (standalone) |
 | `dailybot agent update` | Submit an agent activity report |
 | `dailybot agent health` | Report or query agent health status |
+| `dailybot agent connect "<name>"` | Connect an agent you own so it can message people (needs `dailybot login`) |
+| `dailybot agent me` | Show the agent behind the stored messenger credential |
+| `dailybot agent ask --to <email> "<text>"` | Ask a person; `--option` for a one-tap decision, `--wait` to block for the answer |
+| `dailybot agent replies` | Answers since the last call (`--wait`, `--follow`) |
+| `dailybot agent webhook set <url>` / `show` / `remove` | The messenger webhook (signed with `X-Dailybot-Signature`) |
 | `dailybot agent webhook register` | Register a webhook for the agent |
 | `dailybot agent webhook unregister` | Unregister the agent's webhook |
 | `dailybot agent message send` | Send a message to an agent |

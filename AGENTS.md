@@ -106,8 +106,10 @@ dailybot_cli/                # Source package
     ├── version.py           # `dailybot version` — install info + PyPI update check
     ├── upgrade.py           # `dailybot upgrade` — auto-detect install method + self-update
     ├── uninstall.py         # `dailybot uninstall` — auto-detect install method + remove
-    └── agent.py             # `agent` group: configure, profiles, register,
-                             #   update, health, webhook, message, email
+    ├── agent.py             # `agent` group: configure, profiles, register,
+    │                        #   update, health, webhook, message, email
+    └── agent_messenger.py   # `agent connect / me / ask / replies`, `agent webhook
+                             #   set|show|remove` (agent credential, /v1/messaging/agents/)
 
 tests/                       # pytest suite (file naming: *_test.py)
 ├── api_client_test.py       # HTTP client mocking (all DailyBotClient methods)
@@ -176,6 +178,7 @@ tests/                       # pytest suite (file naming: *_test.py)
 ├── milestones_updates_test.py # milestone attachments/restore; project update get/edit/delete/attachments
 ├── tasks_reactions_test.py   # reactions: who reacted, project-update react/unreact, full reactor lists
 ├── transport_errors_test.py # transport failures render as messages, not tracebacks
+├── agent_messenger_test.py  # agent messenger: store, wire (Agent scheme, no fallback), commands
 └── config_test.py           # Config/credential file management
 
 .github/workflows/release.yml  # Tag-triggered: PyPI + Linux binary + Homebrew
@@ -360,7 +363,7 @@ List endpoints (`form list`, `kudos list`, `workflow list`, `user list`, and the
 
 ### 11. Credentials & Secrets — File Permissions
 
-Any file in `~/.config/dailybot/` that stores secrets (`credentials.json`, `config.json`, `agents.json`) MUST be written with mode `0o600` (owner read/write only). When adding a new on-disk store, use the shared helper in `dailybot_cli/config.py`:
+Any file in `~/.config/dailybot/` that stores secrets (`credentials.json`, `config.json`, `agents.json`, `messenger.json`) MUST be written with mode `0o600` (owner read/write only). When adding a new on-disk store, use the shared helper in `dailybot_cli/config.py`:
 
 ```python
 # _write_secret_file: 0o600 from the first byte (os.open), the descriptor tightened
