@@ -39,6 +39,7 @@ from dailybot_cli.config import (
     get_messenger_credential,
     get_person_token,
     load_repo_profile,
+    same_api_origin,
     save_messenger_credential,
     set_messenger_cursor,
 )
@@ -120,7 +121,7 @@ DURATION: DurationType = DurationType()
 # --- context -----------------------------------------------------------------
 
 
-def _profile_slug(ctx: click.Context, profile_flag: str | None) -> str:
+def _profile_slug(ctx: click.Context, profile_flag: str | None, json_mode: bool = False) -> str:
     """Which stored credential to use.
 
     ``-p`` on the command, then ``-p`` on the ``agent`` group, then the repo's
@@ -134,8 +135,7 @@ def _profile_slug(ctx: click.Context, profile_flag: str | None) -> str:
     try:
         repo: dict[str, Any] = load_repo_profile() or {}
     except RepoProfileError as exc:
-        print_error(str(exc))
-        raise SystemExit(EXIT_GENERIC_ERROR)
+        _fail(str(exc), EXIT_GENERIC_ERROR, json_mode, "repo_profile")
     if repo.get("profile"):
         return str(repo["profile"])
     default: dict[str, Any] | None = get_default_profile()
@@ -159,7 +159,7 @@ def _agent_context(profile: str, json_mode: bool) -> tuple[DailyBotClient, str]:
         _fail(_NOT_CONNECTED_MESSAGE, EXIT_NOT_AUTHENTICATED, json_mode, "not_connected")
     minted_on: str = str(stored.get("api_url") or "").rstrip("/")
     current: str = get_api_url().rstrip("/")
-    if minted_on and minted_on != current:
+    if minted_on and not same_api_origin(minted_on, current):
         # Like the login session: a credential only travels to the API that issued it.
         _fail(
             f"The agent credential for profile '{profile}' belongs to {minted_on}, not "
@@ -265,7 +265,7 @@ def agent_connect(
       dailybot agent connect "Release bot"
       dailybot agent connect "Release bot" --description "Ships the API" -p release
     """
-    slug: str = _profile_slug(ctx, profile)
+    slug: str = _profile_slug(ctx, profile, json_mode)
     if not get_person_token():
         _fail(
             "Connecting an agent needs a signed-in person. Run: dailybot login",
@@ -330,7 +330,7 @@ def agent_connect(
 @click.pass_context
 def agent_me(ctx: click.Context, profile: str | None, json_mode: bool) -> None:
     """Show the agent behind the stored credential (checks it still works)."""
-    slug: str = _profile_slug(ctx, profile)
+    slug: str = _profile_slug(ctx, profile, json_mode)
     client, token = _agent_context(slug, json_mode)
     try:
         agent_data: dict[str, Any] = client.messenger_me(token)
@@ -345,6 +345,24 @@ def agent_me(ctx: click.Context, profile: str | None, json_mode: bool) -> None:
 # --- ask -------------------------------------------------------------------------
 
 
+def _head_cursor(client: DailyBotClient, token: str, cursor: str | None) -> str | None:
+    """The cursor past every reply that already exists, without moving the stored one.
+
+    Run before a question is sent: no answer to it can predate it, so waiting from
+    here never replays the backlog (up to 7 days on a profile that never ran
+    `agent replies`) while the clock runs.
+    """
+    for _ in range(REPLIES_MAX_DRAIN_PAGES):
+        page: dict[str, Any] = client.messenger_replies(token, after=cursor, wait=0)
+        next_cursor: Any = page.get("next_cursor")
+        moved: bool = isinstance(next_cursor, str) and bool(next_cursor) and next_cursor != cursor
+        if moved:
+            cursor = next_cursor
+        if not _results(page) or not moved:
+            break
+    return cursor
+
+
 def _wait_for_answer(
     client: DailyBotClient,
     token: str,
@@ -354,8 +372,10 @@ def _wait_for_answer(
 ) -> dict[str, Any] | None:
     """Long-poll replies until one answers *question_id* or the deadline passes.
 
-    Reads from the profile's stored cursor without moving it, so `agent replies`
-    still sees every answer (including this one).
+    Reads from *start_cursor* without moving the stored cursor, so `agent replies`
+    still sees every answer (including this one). A page that does not move the
+    cursor is treated like an empty one (pause, then poll again), so a server that
+    repeats a page can neither spin nor replay it forever.
     """
     cursor: str | None = start_cursor
     while True:
@@ -367,10 +387,11 @@ def _wait_for_answer(
             if str(reply.get("question_id") or "") == question_id:
                 return reply
         next_cursor: Any = page.get("next_cursor")
-        if isinstance(next_cursor, str) and next_cursor:
+        moved: bool = isinstance(next_cursor, str) and bool(next_cursor) and next_cursor != cursor
+        if moved:
             cursor = next_cursor
-        if not _results(page) and remaining > 1:
-            # The server answered early with nothing: do not spin.
+        if (not _results(page) or not moved) and remaining > 1:
+            # Nothing new to read: do not spin.
             time.sleep(min(FOLLOW_IDLE_PAUSE_SECS, remaining))
 
 
@@ -441,15 +462,25 @@ def agent_ask(
             json_mode,
             "invalid_options",
         )
-    slug: str = _profile_slug(ctx, profile)
+    slug: str = _profile_slug(ctx, profile, json_mode)
     client, token = _agent_context(slug, json_mode)
     stored: dict[str, Any] = get_messenger_credential(slug) or {}
     start_cursor: str | None = stored.get("cursor") or None
     try:
+        if wait is not None:
+            start_cursor = _head_cursor(client, token, start_cursor)
         question: dict[str, Any] = client.messenger_ask(token, to, text, labels or None)
     except APIError as exc:
         _exit_for_messenger_error(exc, json_mode)
-    question_id: str = str(question.get("question_id") or "")
+    question_id: str = str(question.get("question_id") or "").strip()
+    if wait is not None and not question_id:
+        _fail(
+            "Dailybot sent the question but returned no question_id, so its answer "
+            "cannot be told apart. Read it later with: dailybot agent replies",
+            EXIT_GENERIC_ERROR,
+            json_mode,
+            "invalid_response",
+        )
 
     if wait is None:
         if json_mode:
@@ -495,11 +526,13 @@ def _fetch_new(
         page: dict[str, Any] = client.messenger_replies(token, after=cursor, wait=current_wait)
         results: list[dict[str, Any]] = _results(page)
         next_cursor: Any = page.get("next_cursor")
-        if isinstance(next_cursor, str) and next_cursor and next_cursor != cursor:
+        moved: bool = isinstance(next_cursor, str) and bool(next_cursor) and next_cursor != cursor
+        if moved:
             cursor = next_cursor
-            set_messenger_cursor(slug, cursor)
+            set_messenger_cursor(slug, cursor, token=token)
         collected.extend(results)
-        if not results:
+        if not results or not moved:
+            # Empty, or a page that did not move the cursor: reading on would repeat it.
             break
         current_wait = 0
     return collected, cursor
@@ -540,7 +573,14 @@ def agent_replies(
       dailybot agent replies --wait 10m --json
       dailybot agent replies --follow
     """
-    slug: str = _profile_slug(ctx, profile)
+    if follow and wait is not None:
+        _fail(
+            "--follow keeps reading until Ctrl-C and ignores --wait. Use one of them.",
+            EXIT_USAGE_ERROR,
+            json_mode,
+            "invalid_flags",
+        )
+    slug: str = _profile_slug(ctx, profile, json_mode)
     client, token = _agent_context(slug, json_mode)
     stored: dict[str, Any] = get_messenger_credential(slug) or {}
     cursor: str | None = stored.get("cursor") or None
@@ -597,7 +637,7 @@ def webhook_set(ctx: click.Context, url: str, profile: str | None, json_mode: bo
     """
     if not url.lower().startswith("https://"):
         _fail("The webhook URL must start with https://", EXIT_USAGE_ERROR, json_mode)
-    slug: str = _profile_slug(ctx, profile)
+    slug: str = _profile_slug(ctx, profile, json_mode)
     client, token = _agent_context(slug, json_mode)
     try:
         webhook: dict[str, Any] = client.messenger_webhook_set(token, url)
@@ -615,7 +655,7 @@ def webhook_set(ctx: click.Context, url: str, profile: str | None, json_mode: bo
 @click.pass_context
 def webhook_show(ctx: click.Context, profile: str | None, json_mode: bool) -> None:
     """Show this agent's webhook (needs `dailybot agent connect`)."""
-    slug: str = _profile_slug(ctx, profile)
+    slug: str = _profile_slug(ctx, profile, json_mode)
     client, token = _agent_context(slug, json_mode)
     try:
         webhook: dict[str, Any] = client.messenger_webhook_get(token)
@@ -639,7 +679,7 @@ def webhook_show(ctx: click.Context, profile: str | None, json_mode: bool) -> No
 @click.pass_context
 def webhook_remove(ctx: click.Context, profile: str | None, json_mode: bool) -> None:
     """Stop webhook deliveries for this agent (needs `dailybot agent connect`)."""
-    slug: str = _profile_slug(ctx, profile)
+    slug: str = _profile_slug(ctx, profile, json_mode)
     client, token = _agent_context(slug, json_mode)
     try:
         client.messenger_webhook_delete(token)

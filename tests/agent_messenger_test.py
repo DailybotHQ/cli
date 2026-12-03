@@ -88,6 +88,23 @@ class TestMessengerStore:
         _connected()
         assert get_messenger_credential("default")["cursor"] == "c_9"  # type: ignore[index]
 
+    def test_cursor_write_never_restores_a_replaced_token(self) -> None:
+        _connected(cursor="c_0")
+        save_messenger_credential(
+            "default",
+            agent_id="agt_1",
+            agent_name="Release bot",
+            token="dbagt_" + "n" * 40,
+            prefix="dbagt_nnnn",
+            credential_id="crd_2",
+            api_url=API,
+        )
+        set_messenger_cursor("default", "c_9", token=TOKEN)
+        stored = get_messenger_credential("default")
+        assert stored is not None
+        assert stored["token"] == "dbagt_" + "n" * 40
+        assert stored["cursor"] == "c_0"
+
     def test_other_agent_resets_cursor(self) -> None:
         _connected(cursor="c_9")
         save_messenger_credential(
@@ -360,8 +377,12 @@ class TestAsk:
         client: MagicMock = _client_mock()
         client.messenger_ask.return_value = {"question_id": "q_1", "conversation_id": "cnv_1"}
         client.messenger_replies.side_effect = [
-            {"results": [_reply(question_id="q_other")], "next_cursor": "c_1"},
-            {"results": [_reply()], "next_cursor": "c_2"},
+            # Before asking: catch up to the head (older replies are not this answer).
+            {"results": [_reply(question_id="q_old")], "next_cursor": "c_1"},
+            {"results": [], "next_cursor": "c_1"},
+            # Waiting: a reply to another question, then ours.
+            {"results": [_reply(question_id="q_other")], "next_cursor": "c_2"},
+            {"results": [_reply()], "next_cursor": "c_3"},
         ]
         with patch(f"{MODULE}.DailyBotClient", return_value=client):
             result = runner.invoke(
@@ -371,8 +392,11 @@ class TestAsk:
         out: dict[str, Any] = json.loads(result.output)
         assert out["status"] == "answered"
         assert out["reply"]["choice"]["label"] == "Yes"
-        assert client.messenger_replies.call_args_list[0].kwargs["after"] == "c_0"
-        assert client.messenger_replies.call_args_list[1].kwargs["after"] == "c_1"
+        calls = client.messenger_replies.call_args_list
+        assert calls[0].kwargs == {"after": "c_0", "wait": 0}
+        assert calls[1].kwargs == {"after": "c_1", "wait": 0}
+        assert calls[2].kwargs["after"] == "c_1"
+        assert calls[3].kwargs["after"] == "c_2"
         # ask --wait never moves the stored cursor: `agent replies` still sees everything.
         assert get_messenger_credential("default")["cursor"] == "c_0"  # type: ignore[index]
 
@@ -397,6 +421,62 @@ class TestAsk:
             )
         assert result.exit_code == EXIT_ASK_TIMED_OUT
         assert json.loads(result.output)["status"] == "timed_out"
+
+    def test_wait_refuses_a_question_without_id(self, runner: CliRunner) -> None:
+        _connected()
+        client: MagicMock = _client_mock()
+        client.messenger_ask.return_value = {"conversation_id": "cnv_1"}
+        client.messenger_replies.return_value = {"results": [], "next_cursor": None}
+        with patch(f"{MODULE}.DailyBotClient", return_value=client):
+            result = runner.invoke(
+                cli, ["agent", "ask", "--to", "j@e.com", "Ship?", "--wait", "5m", "--json"]
+            )
+        assert result.exit_code == 1
+        assert json.loads(result.output)["code"] == "invalid_response"
+
+    def test_wait_does_not_spin_on_a_repeated_page(self, runner: CliRunner) -> None:
+        _connected(cursor="c_0")
+        client: MagicMock = _client_mock()
+        client.messenger_ask.return_value = {"question_id": "q_1"}
+        stale: dict[str, Any] = {"results": [_reply(question_id="q_other")], "next_cursor": "c_0"}
+        client.messenger_replies.return_value = stale
+        clock: list[float] = [0.0]
+
+        def fake_monotonic() -> float:
+            clock[0] += 30.0
+            return clock[0]
+
+        with (
+            patch(f"{MODULE}.DailyBotClient", return_value=client),
+            patch(f"{MODULE}.time.monotonic", side_effect=fake_monotonic),
+            patch(f"{MODULE}.time.sleep") as sleep,
+        ):
+            result = runner.invoke(
+                cli, ["agent", "ask", "--to", "j@e.com", "Ship?", "--wait", "2m", "--json"]
+            )
+        assert result.exit_code == EXIT_ASK_TIMED_OUT
+        # The head catch-up stopped after one non-moving page, and the wait paused.
+        assert client.messenger_replies.call_args_list[1].kwargs["after"] == "c_0"
+        assert sleep.called
+
+    def test_credential_matches_an_equivalent_host(self, runner: CliRunner) -> None:
+        _connected()
+        client: MagicMock = _client_mock()
+        client.messenger_ask.return_value = {"question_id": "q_1"}
+        with patch(f"{MODULE}.DailyBotClient", return_value=client):
+            result = runner.invoke(
+                cli,
+                [
+                    "--api-url",
+                    "https://API.dailybot.com:443",
+                    "agent",
+                    "ask",
+                    "--to",
+                    "j@e.com",
+                    "Hi",
+                ],
+            )
+        assert result.exit_code == 0, result.output
 
     def test_daily_limit(self, runner: CliRunner) -> None:
         _connected()
@@ -451,6 +531,30 @@ class TestReplies:
         assert result.exit_code == 0, result.output
         assert "[bold red]rm -rf[/bold red]" in result.output
         assert "\x1b[31m" not in result.output
+
+    def test_repeated_page_is_not_replayed(self, runner: CliRunner) -> None:
+        _connected(cursor="c_0")
+        client: MagicMock = _client_mock()
+        client.messenger_replies.return_value = {"results": [_reply()], "next_cursor": "c_0"}
+        with patch(f"{MODULE}.DailyBotClient", return_value=client):
+            result = runner.invoke(cli, ["agent", "replies", "--json"])
+        assert result.exit_code == 0, result.output
+        assert len(json.loads(result.output)["results"]) == 1
+        assert client.messenger_replies.call_count == 1
+
+    def test_follow_and_wait_are_exclusive(self, runner: CliRunner) -> None:
+        _connected()
+        result = runner.invoke(cli, ["agent", "replies", "--follow", "--wait", "1m", "--json"])
+        assert result.exit_code == 2
+        assert json.loads(result.output)["code"] == "invalid_flags"
+
+    def test_bad_repo_profile_still_answers_json(self, runner: CliRunner) -> None:
+        from dailybot_cli.config import RepoProfileError
+
+        with patch(f"{MODULE}.load_repo_profile", side_effect=RepoProfileError("bad profile.json")):
+            result = runner.invoke(cli, ["agent", "replies", "--json"])
+        assert result.exit_code == 1
+        assert json.loads(result.output)["code"] == "repo_profile"
 
     def test_empty(self, runner: CliRunner) -> None:
         _connected()

@@ -335,6 +335,11 @@ def _origin(url: str) -> tuple[str, str, int | None]:
     return scheme, (parts.hostname or "").lower(), parts.port or _DEFAULT_PORTS.get(scheme)
 
 
+def same_api_origin(first: str, second: str) -> bool:
+    """Whether two API URLs are the same place (scheme, host, port; default ports filled)."""
+    return _origin(first) == _origin(second)
+
+
 def get_login_token_for(api_url: str) -> str | None:
     """The Bearer token to send to ``api_url``, or ``None``.
 
@@ -1708,12 +1713,19 @@ def save_messenger_credential(
     _save_messenger(data)
 
 
-def set_messenger_cursor(profile: str, cursor: str | None) -> None:
-    """Remember where `agent replies` stopped for *profile* (no-op without a credential)."""
+def set_messenger_cursor(profile: str, cursor: str | None, *, token: str | None = None) -> None:
+    """Remember where `agent replies` stopped for *profile* (no-op without a credential).
+
+    With *token*, the cursor is written only while that token is still the stored
+    one: a `connect` that replaced the credential during a long poll is never
+    overwritten with the old token.
+    """
     data: dict[str, Any] = load_messenger()
     profiles: Any = data.get("profiles")
     entry: Any = profiles.get(profile) if isinstance(profiles, dict) else None
     if not isinstance(entry, dict):
+        return
+    if token is not None and entry.get("token") != token:
         return
     entry["cursor"] = cursor
     _save_messenger(data)

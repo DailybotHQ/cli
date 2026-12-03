@@ -363,7 +363,7 @@ List endpoints (`form list`, `kudos list`, `workflow list`, `user list`, and the
 
 ### 11. Credentials & Secrets — File Permissions
 
-Any file in `~/.config/dailybot/` that stores secrets (`credentials.json`, `config.json`, `agents.json`) MUST be written with mode `0o600` (owner read/write only). When adding a new on-disk store, use the shared helper in `dailybot_cli/config.py`:
+Any file in `~/.config/dailybot/` that stores secrets (`credentials.json`, `config.json`, `agents.json`, `messenger.json`) MUST be written with mode `0o600` (owner read/write only). When adding a new on-disk store, use the shared helper in `dailybot_cli/config.py`:
 
 ```python
 # _write_secret_file: 0o600 from the first byte (os.open), the descriptor tightened
