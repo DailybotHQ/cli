@@ -97,11 +97,11 @@ class DurationType(click.ParamType):
     name = "duration"
 
     def convert(self, value: Any, param: click.Parameter | None, ctx: click.Context | None) -> int:
-        if isinstance(value, int):
-            return value
         text: str = str(value).strip().lower()
         seconds: int
-        if text.isdigit():
+        if isinstance(value, int) and not isinstance(value, bool):
+            seconds = value
+        elif text.isdigit():
             seconds = int(text)
         elif _DURATION_RE.fullmatch(text):
             seconds = sum(
@@ -159,16 +159,17 @@ def _agent_context(profile: str, json_mode: bool) -> tuple[DailyBotClient, str]:
         _fail(_NOT_CONNECTED_MESSAGE, EXIT_NOT_AUTHENTICATED, json_mode, "not_connected")
     minted_on: str = str(stored.get("api_url") or "").rstrip("/")
     current: str = get_api_url().rstrip("/")
-    if minted_on and not same_api_origin(minted_on, current):
+    if not minted_on or not same_api_origin(minted_on, current):
         # Like the login session: a credential only travels to the API that issued it.
         _fail(
-            f"The agent credential for profile '{profile}' belongs to {minted_on}, not "
+            f"The agent credential for profile '{profile}' belongs to "
+            f"{minted_on or 'an unknown API'}, not "
             f"{current}. Run dailybot agent connect again against this API.",
             EXIT_NOT_AUTHENTICATED,
             json_mode,
             "credential_host_mismatch",
         )
-    return DailyBotClient(api_url=minted_on or None), str(stored["token"])
+    return DailyBotClient(api_url=minted_on), str(stored["token"])
 
 
 def _exit_for_messenger_error(exc: APIError, json_mode: bool) -> NoReturn:
@@ -390,8 +391,11 @@ def _wait_for_answer(
         moved: bool = isinstance(next_cursor, str) and bool(next_cursor) and next_cursor != cursor
         if moved:
             cursor = next_cursor
-        if (not _results(page) or not moved) and remaining > 1:
-            # Nothing new to read: do not spin.
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            return None
+        if not _results(page) or not moved:
+            # Nothing new to read: pause instead of spinning, never past the deadline.
             time.sleep(min(FOLLOW_IDLE_PAUSE_SECS, remaining))
 
 
@@ -605,12 +609,13 @@ def agent_replies(
         deadline: float = time.monotonic() + (wait or 0)
         replies = []
         while True:
-            remaining: int = max(0, int(deadline - time.monotonic()))
-            replies, cursor = _fetch_new(client, token, slug, cursor, remaining)
-            if replies or remaining <= 0:
+            budget: int = max(0, int(deadline - time.monotonic()))
+            replies, cursor = _fetch_new(client, token, slug, cursor, budget)
+            left: float = deadline - time.monotonic()
+            if replies or left <= 0:
                 break
-            if remaining > 1:
-                time.sleep(min(FOLLOW_IDLE_PAUSE_SECS, remaining))
+            # Nothing yet: pause instead of spinning, never past the deadline.
+            time.sleep(min(FOLLOW_IDLE_PAUSE_SECS, left))
     except APIError as exc:
         _exit_for_messenger_error(exc, json_mode)
 
@@ -646,7 +651,7 @@ def webhook_set(ctx: click.Context, url: str, profile: str | None, json_mode: bo
     if json_mode:
         emit_json(webhook)
         return
-    print_messenger_webhook(webhook, title="Webhook set")
+    print_messenger_webhook(webhook, title="Webhook set", show_secret=True)
 
 
 @click.command(name="show")

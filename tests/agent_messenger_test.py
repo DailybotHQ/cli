@@ -88,6 +88,19 @@ class TestMessengerStore:
         _connected()
         assert get_messenger_credential("default")["cursor"] == "c_9"  # type: ignore[index]
 
+    def test_reconnect_on_equivalent_host_keeps_cursor(self) -> None:
+        _connected(cursor="c_5")
+        save_messenger_credential(
+            "default",
+            agent_id="agt_1",
+            agent_name="Release bot",
+            token=TOKEN,
+            prefix=PREFIX,
+            credential_id="crd_2",
+            api_url="https://API.dailybot.com:443",
+        )
+        assert get_messenger_credential("default")["cursor"] == "c_5"  # type: ignore[index]
+
     def test_cursor_write_never_restores_a_replaced_token(self) -> None:
         _connected(cursor="c_0")
         save_messenger_credential(
@@ -459,6 +472,17 @@ class TestAsk:
         assert client.messenger_replies.call_args_list[1].kwargs["after"] == "c_0"
         assert sleep.called
 
+    def test_credential_without_its_host_fails_closed(self, runner: CliRunner) -> None:
+        _connected()
+        from dailybot_cli.config import _save_messenger, load_messenger
+
+        data = load_messenger()
+        data["profiles"]["default"]["api_url"] = ""
+        _save_messenger(data)
+        result = runner.invoke(cli, ["agent", "ask", "--to", "j@e.com", "Hi", "--json"])
+        assert result.exit_code == 3
+        assert json.loads(result.output)["code"] == "credential_host_mismatch"
+
     def test_credential_matches_an_equivalent_host(self, runner: CliRunner) -> None:
         _connected()
         client: MagicMock = _client_mock()
@@ -542,6 +566,47 @@ class TestReplies:
         assert len(json.loads(result.output)["results"]) == 1
         assert client.messenger_replies.call_count == 1
 
+    def test_follow_streams_saves_cursor_and_stops_on_ctrl_c(self, runner: CliRunner) -> None:
+        _connected(cursor="c_0")
+        client: MagicMock = _client_mock()
+        client.messenger_replies.side_effect = [
+            {"results": [_reply()], "next_cursor": "c_1"},
+            {"results": [], "next_cursor": "c_1"},
+            {"results": [], "next_cursor": "c_1"},
+            KeyboardInterrupt(),
+        ]
+        with (
+            patch(f"{MODULE}.DailyBotClient", return_value=client),
+            patch(f"{MODULE}.time.sleep") as sleep,
+        ):
+            result = runner.invoke(cli, ["agent", "replies", "--follow", "--json"])
+        assert result.exit_code == 0, result.output
+        lines = [line for line in result.output.splitlines() if line.strip()]
+        assert len(lines) == 1
+        assert json.loads(lines[0])["question_id"] == "q_1"
+        assert get_messenger_credential("default")["cursor"] == "c_1"  # type: ignore[index]
+        assert sleep.called
+
+    def test_replies_wait_never_sleeps_past_the_deadline(self, runner: CliRunner) -> None:
+        _connected(cursor="c_0")
+        client: MagicMock = _client_mock()
+        client.messenger_replies.return_value = {"results": [], "next_cursor": "c_0"}
+        clock: list[float] = [0.0]
+
+        def fake_monotonic() -> float:
+            clock[0] += 0.4
+            return clock[0]
+
+        with (
+            patch(f"{MODULE}.DailyBotClient", return_value=client),
+            patch(f"{MODULE}.time.monotonic", side_effect=fake_monotonic),
+            patch(f"{MODULE}.time.sleep") as sleep,
+        ):
+            result = runner.invoke(cli, ["agent", "replies", "--wait", "2s", "--json"])
+        assert result.exit_code == 0, result.output
+        assert all(call.args[0] <= 2 for call in sleep.call_args_list)
+        assert sleep.called
+
     def test_follow_and_wait_are_exclusive(self, runner: CliRunner) -> None:
         _connected()
         result = runner.invoke(cli, ["agent", "replies", "--follow", "--wait", "1m", "--json"])
@@ -585,6 +650,19 @@ class TestWebhook:
         assert "whsec_example" in result.output
         assert "shown only now" in result.output
 
+    def test_show_never_prints_a_secret(self, runner: CliRunner) -> None:
+        _connected()
+        client: MagicMock = _client_mock()
+        client.messenger_webhook_get.return_value = {
+            "url": "https://x.example.com/hook",
+            "secret": "whsec_example",
+        }
+        with patch(f"{MODULE}.DailyBotClient", return_value=client):
+            result = runner.invoke(cli, ["agent", "webhook", "show"])
+        assert result.exit_code == 0, result.output
+        assert "whsec_example" not in result.output
+        assert "x.example.com" in result.output
+
     def test_show_none(self, runner: CliRunner) -> None:
         _connected()
         client: MagicMock = _client_mock()
@@ -618,8 +696,8 @@ class TestDuration:
 
         assert DURATION.convert(raw, None, None) == seconds
 
-    @pytest.mark.parametrize("raw", ["0", "abc", "10x", "8d"])
-    def test_refuses(self, raw: str) -> None:
+    @pytest.mark.parametrize("raw", ["0", "abc", "10x", "8d", 0, 8 * 86400])
+    def test_refuses(self, raw: Any) -> None:
         import click
 
         from dailybot_cli.commands.agent_messenger import DURATION

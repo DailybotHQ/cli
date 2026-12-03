@@ -1698,7 +1698,7 @@ def save_messenger_credential(
     if (
         isinstance(previous, dict)
         and previous.get("agent_id") == agent_id
-        and previous.get("api_url") == api_url
+        and same_api_origin(str(previous.get("api_url") or ""), api_url)
     ):
         cursor = previous.get("cursor")
     profiles[profile] = {

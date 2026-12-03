@@ -2973,8 +2973,10 @@ def print_messenger_replies(replies: list[dict[str, Any]]) -> None:
         print_messenger_reply(reply)
 
 
-def print_messenger_webhook(webhook: dict[str, Any], *, title: str) -> None:
-    """The agent's webhook; the secret appears only on the answer that carries it."""
+def print_messenger_webhook(
+    webhook: dict[str, Any], *, title: str, show_secret: bool = False
+) -> None:
+    """The agent's webhook; the secret appears only when *show_secret* (``webhook set``)."""
     table: Table = Table(show_header=False, box=None, padding=(0, 2))
     table.add_column(style="bold")
     table.add_column()
@@ -2982,7 +2984,7 @@ def print_messenger_webhook(webhook: dict[str, Any], *, title: str) -> None:
         if key == "secret" or value in (None, "", [], {}) or isinstance(value, (dict, list)):
             continue
         table.add_row(key.replace("_", " ").capitalize(), Text(_neutralize(str(value))))
-    secret: Any = webhook.get("secret")
+    secret: Any = webhook.get("secret") if show_secret else None
     if secret:
         table.add_row("Secret", Text(_neutralize(str(secret))))
     console.print(Panel(table, title=f"[bold]{escape(title)}[/bold]", border_style="green"))
