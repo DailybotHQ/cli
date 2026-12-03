@@ -1160,9 +1160,11 @@ to pick from. Channels are always given by id.
 **New message vs. edit:** `chat send` always posts a new message — Dailybot
 creates its id and returns it as `bot_message_id`. Keep that id only to edit the
 message later with `chat update <bot_message_id>` (within 72h). Never invent a
-`bot_message_id` (also not inside `--payload-json`): it is update-only, and an id
-Dailybot did not create is refused (`400 unknown_bot_message_id`). To tag a
-message with your own reference, use `--metadata`.
+`bot_message_id`: it is update-only. `chat send --payload-json` with a
+`bot_message_id` key is refused by the CLI before anything is sent, and
+`chat update` with an id Dailybot did not create is refused by the API
+(`400 unknown_bot_message_id`). To tag a message with your own reference, use
+`--metadata`.
 
 **Threads & editing:** `--thread-message` (repeatable, max 10) posts replies
 inside the parent's thread in a single call. Each reply gets its own

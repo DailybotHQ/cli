@@ -581,15 +581,16 @@ SEND_WITH_BOT_MESSAGE_ID_ERROR: str = (
 
 
 def _payload_names_a_message(payload_json: str) -> bool:
-    """Whether a `chat send` raw body tries to name an existing message.
+    """Whether a `chat send` raw body carries a `bot_message_id` key at all.
 
+    Any value (even empty or null) is refused: a send never names a message.
     Invalid JSON is left to `_assemble_payload`, which reports it.
     """
     try:
         raw: Any = json.loads(payload_json)
     except json.JSONDecodeError:
         return False
-    return isinstance(raw, dict) and bool(raw.get("bot_message_id"))
+    return isinstance(raw, dict) and "bot_message_id" in raw
 
 
 def _assemble_payload(
