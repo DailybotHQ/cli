@@ -2877,3 +2877,119 @@ def print_task_comments(comments: list[dict[str, Any]]) -> None:
         reacted: str = format_reactions(comment.get("reactions"))
         if reacted:
             console.print(f"{'    ' if thread else '  '}{reacted}")
+
+
+# --- Agent messenger (`dailybot agent connect / ask / replies / webhook`) ---
+
+
+def _message_text(value: Any) -> Text:
+    """A person's message as plain text: control characters neutralized, newlines kept.
+
+    ``Text`` never parses Rich markup, so a reply cannot style the terminal.
+    """
+    lines: list[str] = [_neutralize(line) for line in str(value or "").splitlines()]
+    return Text("\n".join(lines) or "-")
+
+
+def print_messenger_connected(agent: dict[str, Any], prefix: str, profile: str) -> None:
+    """The agent is connected; its credential is stored (only the prefix is shown)."""
+    table: Table = Table(show_header=False, box=None, padding=(0, 2))
+    table.add_column(style="bold")
+    table.add_column()
+    table.add_row("Agent", Text(_neutralize(str(agent.get("name") or ""))))
+    table.add_row("Agent id", Text(_neutralize(str(agent.get("id") or ""))))
+    table.add_row("Credential", Text(f"{_neutralize(prefix)}… (stored, never shown)"))
+    table.add_row("Profile", Text(_neutralize(profile)))
+    console.print(Panel(table, title="[bold]Agent connected[/bold]", border_style="green"))
+
+
+def print_messenger_agent(agent: dict[str, Any], profile: str) -> None:
+    """`agent me`: the agent behind the stored credential."""
+    table: Table = Table(show_header=False, box=None, padding=(0, 2))
+    table.add_column(style="bold")
+    table.add_column()
+    for key in ("name", "id", "owner", "active", "scopes"):
+        value: Any = agent.get(key)
+        if value in (None, "", [], {}):
+            continue
+        if isinstance(value, dict):
+            value = value.get("name") or value.get("email") or value.get("id") or ""
+        if isinstance(value, list):
+            value = ", ".join(str(item) for item in value)
+        table.add_row(key.capitalize(), Text(_neutralize(str(value))))
+    table.add_row("Profile", Text(_neutralize(profile)))
+    console.print(Panel(table, title="[bold]Agent[/bold]", border_style="cyan"))
+
+
+def print_messenger_question(question: dict[str, Any], to: str) -> None:
+    """The question was delivered."""
+    options: Any = question.get("options") or []
+    print_success(f"Asked {_neutralize(to)}.")
+    table: Table = Table(show_header=False, box=None, padding=(0, 2))
+    table.add_column(style="bold")
+    table.add_column()
+    table.add_row("Question id", Text(_neutralize(str(question.get("question_id") or ""))))
+    table.add_row("Conversation", Text(_neutralize(str(question.get("conversation_id") or ""))))
+    if isinstance(options, list) and options:
+        labels: list[str] = [
+            _neutralize(str(item.get("label") if isinstance(item, dict) else item))
+            for item in options
+        ]
+        table.add_row("Options", Text(" | ".join(labels)))
+    console.print(table)
+
+
+def print_messenger_reply(reply: dict[str, Any]) -> None:
+    """One answer: who, when, the choice (when a button was used) and the text."""
+    sender: Any = reply.get("from") or {}
+    who: str = ""
+    if isinstance(sender, dict):
+        who = str(sender.get("name") or sender.get("email") or sender.get("id") or "")
+    header: Text = Text()
+    header.append(_neutralize(who) or "Someone", style="bold")
+    created: Any = reply.get("created_at")
+    if created:
+        header.append(f"  {_neutralize(str(created))}", style="dim")
+    question_id: Any = reply.get("question_id")
+    if question_id:
+        header.append(f"  question {_neutralize(str(question_id))}", style="dim")
+    console.print(header)
+    choice: Any = reply.get("choice")
+    if isinstance(choice, dict) and choice.get("label") is not None:
+        console.print(Text.assemble(("  Choice: ", "bold"), _neutralize(str(choice.get("label")))))
+    text: Any = reply.get("text")
+    if text:
+        body: Text = _message_text(text)
+        body.pad_left(2)
+        console.print(body)
+
+
+def print_messenger_replies(replies: list[dict[str, Any]]) -> None:
+    """A batch of answers, or a quiet note when there are none."""
+    if not replies:
+        print_info("No new replies.")
+        return
+    for reply in replies:
+        print_messenger_reply(reply)
+
+
+def print_messenger_webhook(
+    webhook: dict[str, Any], *, title: str, show_secret: bool = False
+) -> None:
+    """The agent's webhook; the secret appears only when *show_secret* (``webhook set``)."""
+    table: Table = Table(show_header=False, box=None, padding=(0, 2))
+    table.add_column(style="bold")
+    table.add_column()
+    for key, value in webhook.items():
+        if key == "secret" or value in (None, "", [], {}) or isinstance(value, (dict, list)):
+            continue
+        table.add_row(key.replace("_", " ").capitalize(), Text(_neutralize(str(value))))
+    secret: Any = webhook.get("secret") if show_secret else None
+    if secret:
+        table.add_row("Secret", Text(_neutralize(str(secret))))
+    console.print(Panel(table, title=f"[bold]{escape(title)}[/bold]", border_style="green"))
+    if secret:
+        print_warning(
+            "The secret is shown only now. Store it where your receiver can read it; "
+            "it verifies the X-Dailybot-Signature header."
+        )

@@ -9,6 +9,15 @@ import click
 
 from dailybot_cli import ledger
 from dailybot_cli.api_client import APIError, DailyBotClient
+from dailybot_cli.commands.agent_messenger import (
+    agent_ask,
+    agent_connect,
+    agent_me,
+    agent_replies,
+    webhook_remove,
+    webhook_set,
+    webhook_show,
+)
 from dailybot_cli.commands.public_api_helpers import agent_error_message
 from dailybot_cli.config import (
     RepoEnvError,
@@ -746,7 +755,13 @@ def agent_health(
 
 @agent.group(name="webhook")
 def agent_webhook() -> None:
-    """Manage agent webhooks."""
+    """Manage agent webhooks.
+
+    \b
+    set / show / remove   the agent messenger webhook (agent credential from
+                          `dailybot agent connect`; signed deliveries of replies)
+    register / unregister the older agent-message webhook (API key or login)
+    """
     pass
 
 
@@ -1124,3 +1139,14 @@ def agent_register(
     # Display result
     result["profile"] = slug
     print_registration_result(result)
+
+
+# --- Agent messenger (agent credential from `agent connect`) ---
+
+agent.add_command(agent_connect)
+agent.add_command(agent_me)
+agent.add_command(agent_ask)
+agent.add_command(agent_replies)
+agent_webhook.add_command(webhook_set)
+agent_webhook.add_command(webhook_show)
+agent_webhook.add_command(webhook_remove)

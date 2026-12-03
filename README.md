@@ -603,6 +603,21 @@ Once installed, your agent **auto-routes by intent** — "report this to Dailybo
 
 > This repo **dogfoods** the skill: the pack is vendored at [`.agents/skills/dailybot/`](.agents/skills/dailybot/) so any agent working on the CLI uses it too.
 
+### Ask a person and wait for the answer
+
+An agent can ask you (or a teammate) a question through Dailybot and wait for the reply — a one-tap decision when you give options. Organizations on the new Dailybot only.
+
+```bash
+dailybot login                                   # once, as the person who owns the agent
+dailybot agent connect "Release bot"             # once: stores the agent credential (mode 600)
+
+dailybot agent ask --to me@example.com "Deploy to production now?" \
+  --option Yes --option "Not yet" --wait 30m --json   # exit 0 answered, 124 timed out
+
+dailybot agent replies --wait 10m                # answers since the last call
+dailybot agent webhook set https://my-agent.example.com/dailybot   # or get them pushed (signed)
+```
+
 ### Quick start (interactive)
 
 If you only do one thing on a fresh install, run:
@@ -1222,6 +1237,11 @@ same delivery path as `chat send`).
 | `dailybot agent register` | Register a new agent and organization (standalone) |
 | `dailybot agent update` | Submit an agent activity report |
 | `dailybot agent health` | Report or query agent health status |
+| `dailybot agent connect "<name>"` | Connect an agent you own so it can message people (needs `dailybot login`) |
+| `dailybot agent me` | Show the agent behind the stored messenger credential |
+| `dailybot agent ask --to <email> "<text>"` | Ask a person; `--option` for a one-tap decision, `--wait` to block for the answer |
+| `dailybot agent replies` | Answers since the last call (`--wait`, `--follow`) |
+| `dailybot agent webhook set <url>` / `show` / `remove` | The messenger webhook (signed with `X-Dailybot-Signature`) |
 | `dailybot agent webhook register` | Register a webhook for the agent |
 | `dailybot agent webhook unregister` | Unregister the agent's webhook |
 | `dailybot agent message send` | Send a message to an agent |

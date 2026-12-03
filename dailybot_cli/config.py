@@ -335,6 +335,11 @@ def _origin(url: str) -> tuple[str, str, int | None]:
     return scheme, (parts.hostname or "").lower(), parts.port or _DEFAULT_PORTS.get(scheme)
 
 
+def same_api_origin(first: str, second: str) -> bool:
+    """Whether two API URLs are the same place (scheme, host, port; default ports filled)."""
+    return _origin(first) == _origin(second)
+
+
 def get_login_token_for(api_url: str) -> str | None:
     """The Bearer token to send to ``api_url``, or ``None``.
 
@@ -1624,3 +1629,103 @@ def set_env_disabled(disabled: bool, *, cwd: Path | None = None) -> Path:
         },
         cwd=cwd,
     )
+
+
+# --- Agent messenger credentials (messenger.json) ---
+#
+# One credential per agent profile slug, minted by `dailybot agent connect`. Kept in
+# its own 0o600 file so the long-standing agents.json schema is untouched (Rule 16).
+# Shape: {"profiles": {"<slug>": {"agent_id", "agent_name", "token", "prefix",
+# "credential_id", "api_url", "cursor"}}}. A token is bound to the API host that
+# minted it, like the login session.
+
+MESSENGER_FILE_NAME: str = "messenger.json"
+MESSENGER_DEFAULT_PROFILE: str = "default"
+
+
+def _messenger_path() -> Path:
+    return get_config_dir() / MESSENGER_FILE_NAME
+
+
+def load_messenger() -> dict[str, Any]:
+    """Read messenger.json; ``{}`` when it is missing or unreadable."""
+    path: Path = _messenger_path()
+    if not path.exists():
+        return {}
+    try:
+        loaded: Any = json.loads(path.read_text())
+    except (json.JSONDecodeError, OSError):
+        return {}
+    return loaded if isinstance(loaded, dict) else {}
+
+
+def _save_messenger(data: dict[str, Any]) -> None:
+    _write_secret_file(_messenger_path(), json.dumps(data, indent=2))
+
+
+def get_messenger_credential(profile: str) -> dict[str, Any] | None:
+    """The stored agent credential for *profile*, or ``None``."""
+    profiles: Any = load_messenger().get("profiles")
+    entry: Any = profiles.get(profile) if isinstance(profiles, dict) else None
+    if not isinstance(entry, dict) or not entry.get("token"):
+        return None
+    return {"profile": profile, **entry}
+
+
+def save_messenger_credential(
+    profile: str,
+    *,
+    agent_id: str,
+    agent_name: str,
+    token: str,
+    prefix: str,
+    credential_id: str,
+    api_url: str,
+) -> None:
+    """Store a freshly minted credential for *profile*.
+
+    The reply cursor survives a new credential for the same agent on the same host;
+    any other change starts the cursor over. Re-read right before writing so a
+    concurrent cursor update is not lost.
+    """
+    data: dict[str, Any] = load_messenger()
+    profiles: Any = data.get("profiles")
+    if not isinstance(profiles, dict):
+        profiles = {}
+        data["profiles"] = profiles
+    previous: Any = profiles.get(profile)
+    cursor: Any = None
+    if (
+        isinstance(previous, dict)
+        and previous.get("agent_id") == agent_id
+        and same_api_origin(str(previous.get("api_url") or ""), api_url)
+    ):
+        cursor = previous.get("cursor")
+    profiles[profile] = {
+        "agent_id": agent_id,
+        "agent_name": agent_name,
+        "token": token,
+        "prefix": prefix,
+        "credential_id": credential_id,
+        "api_url": api_url,
+        "cursor": cursor,
+    }
+    _save_messenger(data)
+
+
+def set_messenger_cursor(profile: str, cursor: str | None, *, token: str | None = None) -> None:
+    """Remember where `agent replies` stopped for *profile* (no-op without a credential).
+
+    With *token*, the cursor is written only while that token is still the stored
+    one: a `connect` that replaced the credential during a long poll is never
+    overwritten with the old token.
+    """
+    data: dict[str, Any] = load_messenger()
+    profiles: Any = data.get("profiles")
+    entry: Any = profiles.get(profile) if isinstance(profiles, dict) else None
+    if not isinstance(entry, dict):
+        return
+    if token is not None and entry.get("token") != token:
+        return
+    entry["cursor"] = cursor
+    _save_messenger(data)

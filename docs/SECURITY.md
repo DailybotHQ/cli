@@ -32,6 +32,7 @@ Files with secrets:
 - `credentials.json` (login Bearer token)
 - `config.json` (stored API key)
 - `agents.json` (per-profile API keys)
+- `messenger.json` (per-profile agent messenger credentials `dbagt_…`, bound to the API host that minted them)
 - `<repo>/.dailybot/env.json` (per-repo API keys — see § below)
 
 Files without secrets (still written `0o600` for consistency):

@@ -9,6 +9,7 @@ The Dailybot CLI persists state in `~/.config/dailybot/` by default. The path ca
 | `credentials.json` | `dailybot login` | `{ token, email, organization, organization_uuid, api_url }`, plus `{ auth_method, refresh, expires_at, refresh_expires_at }` for a browser (device-flow) session | `0o600` |
 | `config.json` | `dailybot config` | `{ api_key }` (and any future settings) | `0o600` |
 | `agents.json` | `dailybot agent configure` / `register` | `{ default, profiles: { <slug>: { agent_name, api_key?, agent_email? } } }` | `0o600` |
+| `messenger.json` | `dailybot agent connect` / `agent replies` | `{ profiles: { <slug>: { agent_id, agent_name, token, prefix, credential_id, api_url, cursor } } }` — the agent credential (`dbagt_…`) and the replies cursor; a credential is only sent to the `api_url` that minted it | `0o600` |
 | `plan_cache.json` | `dailybot login`, `dailybot org`, the plan short-circuit | `{ <org_uuid>: <tier>, _refreshed_at: { <org_uuid>: <epoch seconds> } }` — tiers only, never a secret | `0o600` |
 | `org_cache.json` | `dailybot login --email` (step 1), or a verify-code selection answer | `{ email, organizations: [...], saved_at }` — read only for 10 minutes (`ORG_CACHE_TTL_SECS`); a file without `saved_at` counts as expired; removed after a successful login | `0o600` |
 | `ledger/<repo-slug>.json` | `dailybot hook ...` / `dailybot agent update` | Per-repo report ledger: `{ repo, first_seen_at, last_report_at, last_reported_commit, last_nudge_at, last_activity_at, work_pending, snoozed_until, turns_since_report, reported_by }` | `0o600` (dir `0o700`) |
@@ -361,6 +362,10 @@ dailybot agent profiles --resolve
 The output shows each resolved field plus which layer it came from.
 
 > **Do not change this order without bumping the minor version and writing a migration note.** It is observable behavior for users with multiple credentials configured.
+
+### For the agent messenger (`agent connect / me / ask / replies / webhook set|show|remove`)
+
+These commands authenticate as the agent itself with the credential `dailybot agent connect` stored in `messenger.json`; they never use an API key or the login session (only `connect` uses the login session, to mint the credential). The profile slug picks the entry: `--profile` on the command, then `--profile` on the `agent` group, then `.dailybot/profile.json::profile`, then the `agents.json` default, then `default`. A credential minted against one API host is refused locally when the current API URL points elsewhere.
 
 ## Common Configuration Tasks
 
