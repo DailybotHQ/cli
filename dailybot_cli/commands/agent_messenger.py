@@ -63,6 +63,7 @@ EXIT_GENERIC_ERROR: int = 1
 
 ASK_MIN_OPTIONS: int = 2
 ASK_MAX_OPTIONS: int = 6
+ASK_OPTION_MAX_LENGTH: int = 80
 # A long-poll page that answered at once: drain at most this many pages per call.
 REPLIES_MAX_DRAIN_PAGES: int = 50
 # Between two follow polls when the server answered at once with nothing (no busy loop).
@@ -205,6 +206,30 @@ def _exit_for_messenger_error(exc: APIError, json_mode: bool) -> NoReturn:
     _fail(message, exit_code, json_mode, code)
 
 
+def _agent_summary(data: Any) -> dict[str, Any]:
+    """Flatten the API's agent shape for display and storage.
+
+    Both `connect`'s ``agent`` and ``GET /agents/me/`` are
+    ``{agent: {participant: {id, display_name}, owner, claimed, is_active, …}, scopes}``.
+    A flat ``{id, name}`` is accepted too, so a later shape change degrades softly.
+    """
+    if not isinstance(data, dict):
+        return {}
+    inner: Any = data.get("agent")
+    agent: dict[str, Any] = inner if isinstance(inner, dict) else data
+    participant: Any = agent.get("participant")
+    person: dict[str, Any] = participant if isinstance(participant, dict) else agent
+    owner: Any = agent.get("owner")
+    summary: dict[str, Any] = {
+        "id": person.get("id"),
+        "name": person.get("display_name") or person.get("name"),
+        "owner": owner.get("display_name") if isinstance(owner, dict) else None,
+        "active": agent.get("is_active"),
+        "scopes": data.get("scopes"),
+    }
+    return {key: value for key, value in summary.items() if value not in (None, "", [])}
+
+
 def _results(page: dict[str, Any]) -> list[dict[str, Any]]:
     raw: Any = page.get("results")
     return [item for item in raw if isinstance(item, dict)] if isinstance(raw, list) else []
@@ -275,11 +300,12 @@ def agent_connect(
             json_mode,
             "invalid_response",
         )
+    summary: dict[str, Any] = _agent_summary(agent_data)
     prefix: str = str(credential.get("prefix") or token[: len(AGENT_TOKEN_PREFIX) + 4])
     save_messenger_credential(
         slug,
-        agent_id=str(agent_data.get("id") or ""),
-        agent_name=str(agent_data.get("name") or name),
+        agent_id=str(summary.get("id") or ""),
+        agent_name=str(summary.get("name") or name),
         token=token,
         prefix=prefix,
         credential_id=str(credential.get("id") or ""),
@@ -294,7 +320,7 @@ def agent_connect(
             }
         )
         return
-    print_messenger_connected(agent_data, prefix, slug)
+    print_messenger_connected(summary, prefix, slug)
     print_info(f'Next: dailybot agent ask --to <email> "Your question" -p {slug}')
 
 
@@ -313,8 +339,7 @@ def agent_me(ctx: click.Context, profile: str | None, json_mode: bool) -> None:
     if json_mode:
         emit_json(agent_data)
         return
-    shown: Any = agent_data.get("agent")
-    print_messenger_agent(shown if isinstance(shown, dict) else agent_data, slug)
+    print_messenger_agent(_agent_summary(agent_data), slug)
 
 
 # --- ask -------------------------------------------------------------------------
@@ -403,6 +428,15 @@ def agent_ask(
     if labels and not ASK_MIN_OPTIONS <= len(labels) <= ASK_MAX_OPTIONS:
         _fail(
             f"Give between {ASK_MIN_OPTIONS} and {ASK_MAX_OPTIONS} --option values, or none.",
+            EXIT_USAGE_ERROR,
+            json_mode,
+            "invalid_options",
+        )
+    if any(len(label) > ASK_OPTION_MAX_LENGTH for label in labels) or len(
+        {label.casefold() for label in labels}
+    ) != len(labels):
+        _fail(
+            f"Each --option must be unique and at most {ASK_OPTION_MAX_LENGTH} characters.",
             EXIT_USAGE_ERROR,
             json_mode,
             "invalid_options",

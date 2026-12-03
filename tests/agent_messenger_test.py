@@ -201,8 +201,23 @@ class TestConnect:
     def test_stores_token_and_never_prints_it(self, runner: CliRunner) -> None:
         client: MagicMock = _client_mock()
         client.messenger_connect.return_value = {
-            "agent": {"id": "agt_1", "name": "Release bot"},
-            "credential": {"id": "crd_1", "prefix": PREFIX, "token": TOKEN},
+            "agent": {
+                "agent": {
+                    "participant": {"kind": "agent", "id": "agt_1", "display_name": "Release bot"},
+                    "owner": {"kind": "person", "id": "usr_1", "display_name": "Jane Doe"},
+                    "claimed": True,
+                    "is_active": True,
+                },
+                "scopes": ["messaging:read", "messaging:write"],
+            },
+            "credential": {
+                "id": "crd_1",
+                "prefix": PREFIX,
+                "token": TOKEN,
+                "name": "cli",
+                "created_at": "2026-12-03T10:00:00Z",
+                "expires_at": None,
+            },
         }
         with (
             patch(f"{MODULE}.get_person_token", return_value="login"),
@@ -214,6 +229,8 @@ class TestConnect:
         assert TOKEN not in result.output
         assert PREFIX in result.output
         assert get_messenger_credential("rel")["token"] == TOKEN  # type: ignore[index]
+        assert get_messenger_credential("rel")["agent_id"] == "agt_1"  # type: ignore[index]
+        assert "agt_1" in result.output
         assert TOKEN not in json_result.output
         assert json.loads(json_result.output)["credential"] == {"id": "crd_1", "prefix": PREFIX}
 
@@ -276,6 +293,31 @@ class TestAsk:
         result = runner.invoke(cli, ["agent", "ask", "--to", "jane@example.com", "Ship?"])
         assert result.exit_code == 3
         assert "agent connect" in result.output
+
+    @pytest.mark.parametrize("options", [["Yes", "yes"], ["Yes", "x" * 81]])
+    def test_options_unique_and_short(self, runner: CliRunner, options: list[str]) -> None:
+        _connected()
+        args: list[str] = ["agent", "ask", "--to", "j@e.com", "Ship?"]
+        for label in options:
+            args += ["--option", label]
+        result = runner.invoke(cli, args)
+        assert result.exit_code == 2
+
+    def test_me_reads_nested_agent(self, runner: CliRunner) -> None:
+        _connected()
+        client: MagicMock = _client_mock()
+        client.messenger_me.return_value = {
+            "agent": {
+                "participant": {"kind": "agent", "id": "agt_1", "display_name": "Release bot"},
+                "is_active": True,
+            },
+            "scopes": ["messaging:read"],
+        }
+        with patch(f"{MODULE}.DailyBotClient", return_value=client):
+            result = runner.invoke(cli, ["agent", "me"])
+        assert result.exit_code == 0, result.output
+        assert "Release bot" in result.output
+        assert "agt_1" in result.output
 
     def test_one_option_is_a_usage_error(self, runner: CliRunner) -> None:
         _connected()

@@ -2908,7 +2908,7 @@ def print_messenger_agent(agent: dict[str, Any], profile: str) -> None:
     table: Table = Table(show_header=False, box=None, padding=(0, 2))
     table.add_column(style="bold")
     table.add_column()
-    for key in ("name", "id", "description", "owner", "scopes"):
+    for key in ("name", "id", "owner", "active", "scopes"):
         value: Any = agent.get(key)
         if value in (None, "", [], {}):
             continue
