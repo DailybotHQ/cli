@@ -621,3 +621,65 @@ class TestDiscussionMentions:
         with patch("dailybot_cli.api_client.httpx.post") as post, pytest.raises(APIError):
             client.messenger_post(TOKEN, "../agents/me", "Hi")
         post.assert_not_called()
+
+
+REQUEST: dict[str, Any] = {
+    "id": "msg_21",
+    "kind": "person_request",
+    "conversation_id": "cnv_dm",
+    "question_id": None,
+    "from": {"id": "usr_1", "name": "Jane Doe", "email": "jane@example.com"},
+    "text": "Review the DevOps board, please",
+    "choice": None,
+    "created_at": "2026-12-03T10:00:00Z",
+    "reply_until": "2026-12-04T10:00:00Z",
+}
+
+
+class TestPersonRequests:
+    def test_replies_show_the_request(self, runner: CliRunner) -> None:
+        _connected()
+        client: MagicMock = _client_mock()
+        client.messenger_replies.side_effect = [
+            {"results": [REQUEST], "next_cursor": "c_1"},
+            {"results": [], "next_cursor": "c_1"},
+        ]
+        with patch(f"{MODULE}.DailyBotClient", return_value=client):
+            result = runner.invoke(cli, ["agent", "replies"])
+        assert result.exit_code == 0, result.output
+        for expected in (
+            "person_request",
+            "Jane Doe",
+            "Review the DevOps board",
+            "cnv_dm",
+            "msg_21",
+            "2026-12-04T10:00:00Z",
+        ):
+            assert expected in result.output, expected
+
+    def test_wait_wakes_on_a_request(self, runner: CliRunner) -> None:
+        _connected()
+        client: MagicMock = _client_mock()
+        client.messenger_replies.side_effect = [
+            {"results": [], "next_cursor": "c_0"},
+            {"results": [REQUEST], "next_cursor": "c_1"},
+            {"results": [], "next_cursor": "c_1"},
+        ]
+        with (
+            patch(f"{MODULE}.DailyBotClient", return_value=client),
+            patch(f"{MODULE}.time.sleep"),
+        ):
+            result = runner.invoke(cli, ["agent", "replies", "--wait", "5m", "--json"])
+        assert result.exit_code == 0, result.output
+        assert json.loads(result.output)["results"] == [REQUEST]
+
+    def test_reply_answers_in_the_request_room(self, runner: CliRunner) -> None:
+        _connected()
+        client: MagicMock = _client_mock()
+        client.messenger_post.return_value = {"id": "msg_22"}
+        with patch(f"{MODULE}.DailyBotClient", return_value=client):
+            result = runner.invoke(cli, ["agent", "reply", "cnv_dm", "Done: 3 stale cards moved."])
+        assert result.exit_code == 0, result.output
+        client.messenger_post.assert_called_once_with(
+            TOKEN, "cnv_dm", "Done: 3 stale cards moved.", parent_message_id=None
+        )

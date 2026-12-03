@@ -2957,6 +2957,8 @@ def print_messenger_reply(reply: dict[str, Any]) -> None:
     console.print(header)
     if reply.get("kind") == "discussion_mention":
         _print_mention_card(reply)
+    elif reply.get("kind") == "person_request":
+        _print_request_card(reply)
     choice: Any = reply.get("choice")
     if isinstance(choice, dict) and choice.get("label") is not None:
         console.print(Text.assemble(("  Choice: ", "bold"), _neutralize(str(choice.get("label")))))
@@ -2991,6 +2993,18 @@ def _print_mention_card(reply: dict[str, Any]) -> None:
     if reply.get("reply_until"):
         window.append(f"  until {_neutralize(str(reply['reply_until']))}")
     console.print(window)
+
+
+def _print_request_card(reply: dict[str, Any]) -> None:
+    """A person asked the agent through Dailybot: where to answer, and until when."""
+    console.print(Text("  Asked you through Dailybot", style="bold magenta"))
+    where: Text = Text("  ", style="dim")
+    where.append(f"conversation {_neutralize(str(reply.get('conversation_id') or ''))}")
+    if reply.get("id"):
+        where.append(f"  message {_neutralize(str(reply['id']))}")
+    if reply.get("reply_until"):
+        where.append(f"  answer until {_neutralize(str(reply['reply_until']))}")
+    console.print(where)
 
 
 def print_messenger_replies(replies: list[dict[str, Any]]) -> None:

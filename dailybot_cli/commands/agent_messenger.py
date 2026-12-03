@@ -80,8 +80,9 @@ _DURATION_PART_RE: re.Pattern[str] = re.compile(r"(\d+)([smhd])")
 
 _FEATURE_DISABLED_CODE: str = "feature_disabled"
 _REPLY_WINDOW_CLOSED_MESSAGE: str = (
-    "This agent can no longer post there: a mention allows at most 3 replies within "
-    "24 hours, and only in the discussion that mentioned it."
+    "This agent can no longer post there. A discussion mention allows at most 3 replies "
+    "within 24 hours, and only in that discussion; a person's request is answered in "
+    "the conversation it arrived in."
 )
 _NAME_TAKEN_CODE: str = "name_taken"
 _NAME_TAKEN_MESSAGE: str = (
@@ -540,7 +541,9 @@ def agent_replies(
 
     The position is remembered per profile, so each call returns only new
     replies; the very first call returns the last 7 days. Without --wait it
-    returns at once.
+    returns at once. Rows have a kind: reply (an answer to `agent ask`),
+    discussion_mention or person_request (answer those with `agent reply`);
+    --wait wakes on any of them.
 
     \b
     Examples:
@@ -611,11 +614,12 @@ def agent_reply(
     profile: str | None,
     json_mode: bool,
 ) -> None:
-    """Answer someone who @-mentioned this agent in an item's discussion.
+    """Answer a discussion mention or a person's request (rows from `agent replies`).
 
-    Everyone who can see the item reads the answer, under the agent's name.
-    A mention allows at most 3 messages within 24 hours (see `replies_left` and
-    `reply_until` in `dailybot agent replies`).
+    A discussion_mention: everyone who can see the item reads the answer; at most
+    3 messages within 24 hours (`replies_left`, `reply_until`). A person_request:
+    answer in its conversation before `reply_until`; Dailybot brings your first 3
+    messages back to the chat the person asked from.
 
     \b
     Exit codes:
