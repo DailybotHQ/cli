@@ -362,6 +362,16 @@ def _fill_meta(meta: dict[str, Any] | None, result: "PaginatedResult") -> None:
 # send it down the wrong recovery path.
 EXIT_TRANSPORT_ERROR: int = 8
 
+# Agent messenger (`dailybot agent connect / ask / replies / webhook`). An agent
+# credential is sent as `Authorization: Agent dbagt_…` and only to the messaging doors.
+MESSAGING_AGENTS_PATH: str = "/v1/messaging/agents/"
+AGENT_TOKEN_SCHEME: str = "Agent"
+AGENT_TOKEN_PREFIX: str = "dbagt_"
+AGENT_CREDENTIAL_MODE: str = "agent"
+MESSENGER_MAX_WAIT_SECS: int = 25  # the server's long-poll ceiling for /replies/
+# The ask body names the person with this field (participant id `usr_…` or email).
+MESSENGER_ASK_PERSON_FIELD: str = "person"
+
 
 class TransportError(httpx.HTTPError):
     """Raised when a request never produced a readable HTTP response.
@@ -2630,6 +2640,147 @@ class DailyBotClient:
             json={"users_uuids": users_uuids},
         )
         return self._handle_response(response)
+
+    # --- Agent messenger (/v1/messaging/agents/…) ---
+    #
+    # `connect` is a person door (the `dailybot login` session as Bearer). Every other
+    # door here authenticates as the agent itself with `Authorization: Agent dbagt_…`
+    # and never falls back to another credential: the agent token is the identity.
+    # Messaging errors use one envelope, `{code, message, detail, retry_after,
+    # request_id}`, parsed by `_handle_messaging_response`.
+
+    def _handle_messaging_response(self, response: httpx.Response) -> dict[str, Any]:
+        """Like :meth:`_handle_response`, for the messaging error envelope."""
+        if response.status_code < 400:
+            return self._handle_response(response)
+        code: str | None = None
+        message: str = _fallback_detail(response)
+        retry_after: float | None = None
+        try:
+            body: Any = response.json()
+        except Exception:
+            body = None
+        if isinstance(body, dict):
+            raw_code: Any = body.get("code")
+            if isinstance(raw_code, str):
+                code = raw_code
+            raw_message: Any = body.get("message") or body.get("detail")
+            if isinstance(raw_message, str) and raw_message:
+                message = raw_message
+            raw_retry: Any = body.get("retry_after")
+            if isinstance(raw_retry, (int, float)) and not isinstance(raw_retry, bool):
+                retry_after = float(raw_retry)
+        if retry_after is None:
+            header_retry: str | None = response.headers.get("Retry-After")
+            if header_retry:
+                try:
+                    retry_after = float(header_retry)
+                except ValueError:
+                    retry_after = None
+        raise APIError(
+            status_code=response.status_code,
+            detail=message,
+            code=code,
+            retry_after=retry_after,
+            credential=self._agent_auth_mode,
+        )
+
+    def _agent_credential_request(
+        self,
+        method: str,
+        path: str,
+        agent_token: str,
+        *,
+        json: dict[str, Any] | None = None,
+        params: dict[str, Any] | None = None,
+        timeout: float | None = None,
+    ) -> dict[str, Any]:
+        """One request as the agent (`Authorization: Agent <token>`), no fallback."""
+        headers: dict[str, str] = _base_headers()
+        headers["Authorization"] = f"{AGENT_TOKEN_SCHEME} {agent_token}"
+        self._agent_auth_mode = AGENT_CREDENTIAL_MODE
+        kwargs: dict[str, Any] = {
+            "headers": headers,
+            "timeout": self.timeout if timeout is None else timeout,
+        }
+        if json is not None:
+            kwargs["json"] = json
+        if params is not None:
+            kwargs["params"] = params
+        response: httpx.Response = self._dispatch_guarded(
+            method, f"{self.api_url}{MESSAGING_AGENTS_PATH}{path}", **kwargs
+        )
+        return self._handle_messaging_response(response)
+
+    def messenger_connect(self, name: str, description: str | None = None) -> dict[str, Any]:
+        """POST /v1/messaging/agents/connect/ — the signed-in person connects an agent.
+
+        Returns ``{"agent": {...}, "credential": {"id", "prefix", "token"}}``; the
+        token is shown once. The same name reuses the agent and mints a new credential.
+        """
+        payload: dict[str, Any] = {"name": name}
+        if description:
+            payload["description"] = description
+        # A person door: the organization API key is never offered, not even as the
+        # fallback, so a refusal names the session's real problem.
+        api_key: str | None = self.api_key
+        self.api_key = None
+        try:
+            response: httpx.Response = self._request(
+                "POST", f"{self.api_url}{MESSAGING_AGENTS_PATH}connect/", json=payload
+            )
+        finally:
+            self.api_key = api_key
+        return self._handle_messaging_response(response)
+
+    def messenger_me(self, agent_token: str) -> dict[str, Any]:
+        """GET /v1/messaging/agents/me/ — the agent behind the credential."""
+        return self._agent_credential_request("GET", "me/", agent_token)
+
+    def messenger_ask(
+        self,
+        agent_token: str,
+        person: str,
+        text: str,
+        options: list[str] | None = None,
+    ) -> dict[str, Any]:
+        """POST /v1/messaging/agents/me/ask/ — ask one person (email or `usr_…` id)."""
+        payload: dict[str, Any] = {MESSENGER_ASK_PERSON_FIELD: person, "text": text}
+        if options:
+            payload["options"] = list(options)
+        return self._agent_credential_request("POST", "me/ask/", agent_token, json=payload)
+
+    def messenger_replies(
+        self, agent_token: str, after: str | None = None, wait: int = 0
+    ) -> dict[str, Any]:
+        """GET /v1/messaging/agents/me/replies/?after=&wait= — new answers, long-polled.
+
+        ``wait`` is clamped to the server's 0..25 seconds; the read timeout leaves
+        room for the whole wait.
+        """
+        bounded: int = max(0, min(int(wait), MESSENGER_MAX_WAIT_SECS))
+        params: dict[str, Any] = {"wait": bounded}
+        if after:
+            params["after"] = after
+        return self._agent_credential_request(
+            "GET",
+            "me/replies/",
+            agent_token,
+            params=params,
+            timeout=self.timeout + bounded,
+        )
+
+    def messenger_webhook_get(self, agent_token: str) -> dict[str, Any]:
+        """GET /v1/messaging/agents/me/webhook/"""
+        return self._agent_credential_request("GET", "me/webhook/", agent_token)
+
+    def messenger_webhook_set(self, agent_token: str, url: str) -> dict[str, Any]:
+        """PUT /v1/messaging/agents/me/webhook/ — the answer carries the secret, once."""
+        return self._agent_credential_request("PUT", "me/webhook/", agent_token, json={"url": url})
+
+    def messenger_webhook_delete(self, agent_token: str) -> dict[str, Any]:
+        """DELETE /v1/messaging/agents/me/webhook/"""
+        return self._agent_credential_request("DELETE", "me/webhook/", agent_token)
 
     # --- Agent message endpoints ---
 
