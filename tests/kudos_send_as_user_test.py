@@ -37,7 +37,10 @@ def client() -> MagicMock:
         patch("dailybot_cli.commands.kudos.get_current_user_uuid", return_value=CALLER),
     ):
         mock: MagicMock = cls.return_value
-        mock.list_users.return_value = [{"uuid": RECEIVER, "full_name": "Jane Doe"}]
+        mock.list_users.return_value = [
+            {"uuid": RECEIVER, "full_name": "Jane Doe"},
+            {"uuid": GIVER, "full_name": "Alex Admin"},
+        ]
         mock.give_kudos.return_value = {
             "uuid": "kudos-uuid",
             "user": {"uuid": GIVER, "full_name": "Alex Admin"},
@@ -85,7 +88,7 @@ class TestCommand:
     def test_the_named_member_cannot_receive_their_own_kudos(self, client: MagicMock) -> None:
         client.list_users.return_value = [{"uuid": GIVER, "full_name": "Jane Doe"}]
         result: Result = _give("--send-as-user", GIVER)
-        assert result.exit_code != 0
+        assert result.exit_code == 4
         assert "in their own name" in result.output
         client.give_kudos.assert_not_called()
 
@@ -100,26 +103,51 @@ class TestCommand:
             ["kudos", "give", "--to", "Jane Doe", "-m", "Thanks!", "--send-as-user", GIVER],
             input="n\n",
         )
-        assert f"Given in the name of: {GIVER}" in result.output
+        assert f"Given in the name of: Alex Admin ({GIVER})" in result.output
         client.give_kudos.assert_not_called()
+
+    def test_the_confirmation_flags_a_member_missing_from_the_directory(
+        self, client: MagicMock
+    ) -> None:
+        client.list_users.return_value = [{"uuid": RECEIVER, "full_name": "Jane Doe"}]
+        result: Result = CliRunner().invoke(
+            cli,
+            ["kudos", "give", "--to", "Jane Doe", "-m", "Thanks!", "--send-as-user", GIVER],
+            input="n\n",
+        )
+        assert f"{GIVER} (not found in your directory)" in " ".join(result.output.split())
+
+    def test_an_unconfirmed_giver_warns_instead_of_claiming(self, client: MagicMock) -> None:
+        client.give_kudos.return_value = {"uuid": "kudos-uuid"}
+        result: Result = _give("--send-as-user", GIVER)
+        assert result.exit_code == 0, result.output
+        assert "Given in the name of" not in result.output
+        assert "did not confirm the giver" in " ".join(result.output.split())
+
+    def test_a_different_giver_warns(self, client: MagicMock) -> None:
+        client.give_kudos.return_value = {"uuid": "kudos-uuid", "user": {"uuid": CALLER}}
+        result: Result = _give("--send-as-user", GIVER)
+        assert result.exit_code == 0, result.output
+        assert "Given in the name of" not in result.output
+        assert "different giver" in " ".join(result.output.split())
 
 
 class TestRefusals:
     @pytest.mark.parametrize(
-        ("status", "code", "expected"),
+        ("status", "code", "expected", "exit_code"),
         [
-            (403, "org_admin_required", "requires organization admin privileges"),
-            (400, "send_as_user_invalid_uuid", "Invalid UUID for --send-as-user."),
-            (400, "send_as_user_not_found", "active member of your organization"),
-            (400, "send_as_user_conflict", "giving the kudos as Dailybot"),
+            (403, "org_admin_required", "requires organization admin privileges", 4),
+            (400, "send_as_user_invalid_uuid", "Invalid UUID for --send-as-user.", 2),
+            (400, "send_as_user_not_found", "active member of your organization", 2),
+            (400, "send_as_user_conflict", "given by Dailybot itself", 2),
         ],
     )
     def test_each_code_has_a_clear_message(
-        self, client: MagicMock, status: int, code: str, expected: str
+        self, client: MagicMock, status: int, code: str, expected: str, exit_code: int
     ) -> None:
         client.give_kudos.side_effect = APIError(status, "server detail", code=code)
         result: Result = _give("--send-as-user", GIVER)
-        assert result.exit_code != 0
+        assert result.exit_code == exit_code
         assert expected in " ".join(result.output.split())
 
     def test_json_mode_keeps_the_code(self, client: MagicMock) -> None:

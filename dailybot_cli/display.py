@@ -1243,12 +1243,20 @@ def print_kudos_result(
     print_success(f"Kudos sent to {receiver_name}")
     if given_as:
         giver: Any = data.get("user")
-        giver_label: str = given_as
-        if isinstance(giver, dict):
-            giver_label = str(giver.get("full_name") or giver.get("name") or given_as)
-        elif isinstance(giver, str) and giver:
-            giver_label = giver
-        print_info(f"Given in the name of: {plain_text(giver_label)}")
+        giver_uuid: str = str(giver.get("uuid") or "") if isinstance(giver, dict) else ""
+        if giver_uuid and giver_uuid.lower() == given_as.lower():
+            giver_label: str = str(giver.get("full_name") or giver.get("name") or given_as)
+            print_info(f"Given in the name of: {plain_text(giver_label)}")
+        elif giver_uuid:
+            print_warning(
+                f"The server recorded a different giver ({plain_text(giver_uuid)}) than "
+                f"--send-as-user ({plain_text(given_as)}). Check the kudos before relying on it."
+            )
+        else:
+            print_warning(
+                "The server did not confirm the giver. An API without --send-as-user support "
+                "gives the kudos as you."
+            )
     print_info(f"Kudos ID: {kudos_id}")
 
 

@@ -288,7 +288,7 @@ Creating and configuring forms/check-ins (as opposed to filling them in). All au
 
 ### `dailybot kudos` (group) — user-scoped, Bearer or API key auth
 
-#### `dailybot kudos give [--to <user>] [--team <team>] --message <text> [--value <uuid>] [--yes] [--json]`
+#### `dailybot kudos give [--to <user>] [--team <team>] --message <text> [--value <uuid>] [--send-as-user <user-uuid>] [--yes] [--json]`
 
 Gives kudos to a user, a team, or both. Users are resolved by name (exact then partial match) against `GET /v1/users/`. Teams are resolved by name against `GET /v1/teams/` (server-scoped by role). At least one of `--to` / `--team` is required.
 
@@ -302,6 +302,7 @@ The POST `/v1/kudos/` payload uses a single `receivers` list of UUIDs (users and
 | `--team` | | Team name or UUID. Optional when `--to` is provided. |
 | `--message` | `-m` | Kudos message. Required. |
 | `--value` | | Optional company value UUID. |
+| `--send-as-user` | | Give the kudos in the name of this member (user UUID). Org admins only. The confirmation names the member from your directory; the success line names them only when the server's answer confirms it, and warns otherwise. |
 | `--yes` | `-y` | Skip confirmation prompt. |
 | `--json` | | Machine-readable JSON output. |
 
@@ -447,7 +448,7 @@ Server-side `code` values mapped to messages (see `ERROR_CODE_MESSAGES` in `comm
 | `free_plan_daily_limit_exceeded` | 403 → exit 4 |
 | `send_as_user_conflict` | 400 → exit 2 |
 | `send_as_user_invalid_uuid` | 400 → exit 2 |
-| `send_as_user_not_found` | 404 → exit 5 |
+| `send_as_user_not_found` | 404 → exit 5 on `chat send`; 400 → exit 2 on `kudos give` |
 
 The CLI dispatches on the machine-readable `code` field (never the `detail` prose). `plan_upgrade_required` additionally surfaces the `upgrade_url` from the payload.
 

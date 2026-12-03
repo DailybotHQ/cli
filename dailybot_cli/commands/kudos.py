@@ -41,8 +41,11 @@ SEND_AS_USER_OVERRIDES: dict[str, str] = {
         "--send-as-user must be the UUID of an active member of your organization. "
         "Run 'dailybot user list' to find it."
     ),
+    # The API refuses send_as_user together with by_dailybot (a kudos credited to
+    # Dailybot itself). The CLI never sends by_dailybot; kept for a server that
+    # adds it in the future.
     "send_as_user_conflict": (
-        "--send-as-user can't be combined with giving the kudos as Dailybot."
+        "--send-as-user can't be used for a kudos given by Dailybot itself (by_dailybot)."
     ),
 }
 
@@ -60,6 +63,7 @@ def execute_kudos_give(
     receiver_uuid: str | None = None,
     receiver_name: str | None = None,
     send_as_user: str | None = None,
+    send_as_name: str | None = None,
 ) -> None:
     """Send kudos with already-resolved user / team receivers.
 
@@ -113,7 +117,11 @@ def execute_kudos_give(
     if value:
         summary_lines.append(f"Company value: {value}")
     if send_as_user:
-        summary_lines.append(f"Given in the name of: {send_as_user}")
+        summary_lines.append(
+            f"Given in the name of: {send_as_name} ({send_as_user})"
+            if send_as_name
+            else f"Given in the name of: {send_as_user} (not found in your directory)"
+        )
 
     confirm_write(summary_lines, assume_yes)
 
@@ -234,6 +242,7 @@ def kudos_give(
     user_receivers: list[tuple[str, str]] = []
     team_receivers: list[tuple[str, str]] = []
     current_uuid: str | None = None
+    send_as_name: str | None = None
 
     try:
         if receiver:
@@ -242,6 +251,21 @@ def kudos_give(
                 user_uuid, user_name = resolve_user_by_name_or_uuid(users, receiver)
                 user_receivers.append((user_uuid, user_name))
                 current_uuid = get_current_user_uuid(client)
+        if send_as_user:
+            # Name the member in the confirmation, so a wrong UUID is easy to catch.
+            with console.status("Resolving the member..."):
+                directory: list[dict[str, Any]] = client.list_users(include_inactive=True)
+                send_as_name = (
+                    next(
+                        (
+                            str(u.get("full_name") or u.get("name") or "")
+                            for u in directory
+                            if str(u.get("uuid") or "").lower() == send_as_user.lower()
+                        ),
+                        None,
+                    )
+                    or None
+                )
         if team_identifier:
             with console.status("Resolving team receiver..."):
                 teams: list[dict[str, Any]] = client.list_teams()
@@ -266,6 +290,7 @@ def kudos_give(
         assume_yes=assume_yes,
         json_mode=json_mode,
         send_as_user=send_as_user,
+        send_as_name=send_as_name,
     )
 
 
