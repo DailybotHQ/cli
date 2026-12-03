@@ -518,6 +518,7 @@ An agent asks a person a question through Dailybot and reads the answer. Organiz
 | `dailybot agent me [-p] [--json]` | The agent behind the stored credential (checks it still works). |
 | `dailybot agent ask --to <email\|usr_id> "<text>" [-o <label> ...] [--wait <duration>] [-p] [--json]` | Asks one person. `-o/--option` 2–6 times turns it into a one-tap decision. `--wait` (`90s`, `30m`, `1h30m`, max `7d`) long-polls the replies for that `question_id`. |
 | `dailybot agent replies [--wait <duration>] [--follow] [-p] [--json]` | New answers since the last call (the first call returns the last 7 days). The cursor is stored per profile; `--follow` streams (JSON Lines with `--json`) until Ctrl-C. |
+| `dailybot agent reply <conversation_id> "<text>" [--reply-to <message_id>] [-p] [--json]` | Answers a `discussion_mention` row (someone @-mentioned the agent in an item's discussion; everyone who can see the item reads the answer). At most 3 messages within 24 hours; after that the API answers 404 and the CLI exits `12`. `replies` shows each row's `kind` and, for a mention, the item card, who mentioned it, `reply_until` and `replies_left`. |
 | `dailybot agent webhook set <https-url>` / `show` / `remove` `[-p] [--json]` | The agent's signed webhook. `set` shows the secret once. |
 
 Credential choice: the messenger commands use **only** the stored agent credential (`Authorization: Agent dbagt_…`), never the API key or the login session, and only toward the API host that minted it. The older `webhook register/unregister` and `message *` commands keep the API-key/login flow unchanged; the webhook group carries both pairs of verbs side by side so neither flow changes meaning.
@@ -800,6 +801,7 @@ Messaging errors share one envelope: `{ code, message, detail, retry_after, requ
 | `GET` | `/v1/messaging/agents/me/` | `Agent dbagt_…` | — | the agent and its grant | |
 | `POST` | `/v1/messaging/agents/me/ask/` | `Agent dbagt_…` | `{ person, text, options? }` | `{ conversation_id, question_id, options, … }` | `person` = email or `usr_…`; 2–6 options; 10 questions per person per day |
 | `GET` | `/v1/messaging/agents/me/replies/?after=&wait=` | `Agent dbagt_…` | — | `{ results: [{ id, conversation_id, question_id, from: { id, name, email }, text, choice: { index, label } \| null, created_at }], next_cursor }` | `wait` 0–25 s long-poll (may answer early); `limit` ≤ 50; no `after` = last 7 days; `next_cursor` always present |
+| `POST` | `/v1/messaging/conversations/{id}/messages/` | `Agent dbagt_…` | `{ client_id, text, parent_message_id? }` | the message | only in a discussion that mentioned the agent: 24 h, ≤ 3 messages, else `404` |
 | `GET` / `PUT` / `DELETE` | `/v1/messaging/agents/me/webhook/` | `Agent dbagt_…` | PUT `{ url }` (https) | the webhook; PUT adds `secret` once | |
 
 ### Standalone Agent Registration (no auth)
