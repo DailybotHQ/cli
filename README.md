@@ -1096,7 +1096,7 @@ Works headless for agents (`--json` prints the `bot_message_id`).
 | Command | Description |
 |---------|-------------|
 | `dailybot chat send` | Send a bot message to users (`-u`), channels (`-c`, a channel id or a qualified `slack:<id>` / `<platform-id>:<id>`), and/or teams (`-t`) |
-| `dailybot chat update <bot_message_id>` | Edit a previously sent message (parent **or** a thread reply) |
+| `dailybot chat update <bot_message_id>` | Edit a previously sent message (parent **or** a thread reply) by the id a send returned — never an id you make up |
 | `dailybot conversation open` | Open (or reuse) a Slack group DM with the bot; optionally post a message (`-m`) |
 
 ```bash
@@ -1156,6 +1156,15 @@ dailybot chat send --payload-json '{"target_channels":["C0"],"messages":[{"messa
 `dailybot user list` gives each member's UUID — then pass it to `-u`. The
 interactive mode (`dailybot` with no args) does this for you: it lists people
 to pick from. Channels are always given by id.
+
+**New message vs. edit:** `chat send` always posts a new message — Dailybot
+creates its id and returns it as `bot_message_id`. Keep that id only to edit the
+message later with `chat update <bot_message_id>` (within 72h). Never invent a
+`bot_message_id`: it is update-only. `chat send --payload-json` with a
+`bot_message_id` key is refused by the CLI before anything is sent, and
+`chat update` with an id Dailybot did not create is refused by the API
+(`400 unknown_bot_message_id`). To tag a message with your own reference, use
+`--metadata`.
 
 **Threads & editing:** `--thread-message` (repeatable, max 10) posts replies
 inside the parent's thread in a single call. Each reply gets its own

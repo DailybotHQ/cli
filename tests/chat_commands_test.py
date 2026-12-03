@@ -247,6 +247,42 @@ class TestChatSendCommand:
         assert sent["messages"] == [{"message": "a"}]
 
     @patch("dailybot_cli.commands.chat._resolve_agent_context")
+    def test_send_refuses_a_bot_message_id_in_the_raw_body(
+        self, mock_resolve: MagicMock, runner: CliRunner
+    ) -> None:
+        client = _mock_resolve(mock_resolve)
+        result = runner.invoke(
+            cli,
+            [
+                "chat",
+                "send",
+                "--payload-json",
+                '{"target_channels":["C0"],"message":"a","bot_message_id":"my-id-1"}',
+            ],
+        )
+        assert result.exit_code == 1
+        assert "update-only" in result.output
+        assert "chat update" in result.output
+        client.send_chat_message.assert_not_called()
+
+    @patch("dailybot_cli.commands.chat._resolve_agent_context")
+    def test_send_refuses_any_bot_message_id_key_even_empty(
+        self, mock_resolve: MagicMock, runner: CliRunner
+    ) -> None:
+        client = _mock_resolve(mock_resolve)
+        for value in ('""', "null"):
+            body = '{"target_channels":["C0"],"message":"a","bot_message_id":' + value + "}"
+            result = runner.invoke(cli, ["chat", "send", "--payload-json", body])
+            assert result.exit_code == 1
+            assert "update-only" in result.output
+        client.send_chat_message.assert_not_called()
+
+    def test_send_help_says_the_id_is_returned_never_invented(self, runner: CliRunner) -> None:
+        result = runner.invoke(cli, ["chat", "send", "--help"])
+        assert result.exit_code == 0
+        assert "Never invent a bot_message_id" in result.output
+
+    @patch("dailybot_cli.commands.chat._resolve_agent_context")
     def test_send_no_target_fails(self, mock_resolve: MagicMock, runner: CliRunner) -> None:
         _mock_resolve(mock_resolve)
         result = runner.invoke(cli, ["chat", "send", "-m", "orphan"])
@@ -482,6 +518,20 @@ class TestChatUpdateCommand:
         result = runner.invoke(cli, ["chat", "update", "$db/r2", "-c", "C0", "-m", "rolled back"])
         assert result.exit_code == 0
         assert client.send_chat_message.call_args[0][0]["bot_message_id"] == "$db/r2"
+
+    @patch("dailybot_cli.commands.chat._resolve_agent_context")
+    def test_update_explains_an_id_dailybot_did_not_create(
+        self, mock_resolve: MagicMock, runner: CliRunner
+    ) -> None:
+        client = _mock_resolve(mock_resolve)
+        client.send_chat_message.side_effect = APIError(
+            status_code=400,
+            detail="bot_message_id is only for updating a message Dailybot already sent.",
+            code="unknown_bot_message_id",
+        )
+        result = runner.invoke(cli, ["chat", "update", "my-id-1", "-c", "C0", "-m", "x"])
+        assert result.exit_code != 0
+        assert "not created by Dailybot" in result.output
 
 
 VALID_UUID = "646b2982-93ef-4b9f-be44-5f0a39e9f8ef"
