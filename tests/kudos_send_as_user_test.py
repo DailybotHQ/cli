@@ -139,7 +139,7 @@ class TestRefusals:
             (403, "org_admin_required", "requires organization admin privileges", 4),
             (400, "send_as_user_invalid_uuid", "Invalid UUID for --send-as-user.", 2),
             (400, "send_as_user_not_found", "active member of your organization", 2),
-            (400, "send_as_user_conflict", "given by Dailybot itself", 2),
+            (400, "send_as_user_conflict", "always shows its sender", 2),
         ],
     )
     def test_each_code_has_a_clear_message(

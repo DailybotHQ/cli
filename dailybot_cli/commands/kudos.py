@@ -42,10 +42,11 @@ SEND_AS_USER_OVERRIDES: dict[str, str] = {
         "Run 'dailybot user list' to find it."
     ),
     # The API refuses send_as_user together with by_dailybot (a kudos credited to
-    # Dailybot itself). The CLI never sends by_dailybot; kept for a server that
-    # adds it in the future.
+    # Dailybot itself) or is_anonymous (a kudos given in someone's name can't hide
+    # its sender). The CLI sends neither; kept in case a server returns it anyway.
     "send_as_user_conflict": (
-        "--send-as-user can't be used for a kudos given by Dailybot itself (by_dailybot)."
+        "--send-as-user can't be combined with an anonymous kudos or one given by "
+        "Dailybot itself: a kudos given in someone's name always shows its sender."
     ),
 }
 
