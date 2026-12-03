@@ -326,6 +326,11 @@ def _execute_send(
                 f"{e.detail}\n  Your role can only reach teammates, public channels, and teams "
                 "you belong to. Use an allowed target, or an org API key for org-wide reach."
             ),
+            "unknown_bot_message_id": (
+                "That bot_message_id was not created by Dailybot, so there is no message to "
+                "update. Use the id a send returned (`dailybot chat send --json`), or send a "
+                "new message with `dailybot chat send` (no id)."
+            ),
             "invalid_thread_responses": (
                 f"{e.detail}\n  Thread replies allow at most 10 items, one level deep, with no "
                 "targeting of their own (they inherit the parent's recipients)."
@@ -568,6 +573,26 @@ def _build_extra_buttons(
     return extra
 
 
+SEND_WITH_BOT_MESSAGE_ID_ERROR: str = (
+    "bot_message_id is update-only: it is the id Dailybot returned for a message "
+    "it already sent. Leave it out of --payload-json to send a new message, or "
+    "edit that message with `dailybot chat update <bot_message_id>`."
+)
+
+
+def _payload_names_a_message(payload_json: str) -> bool:
+    """Whether a `chat send` raw body carries a `bot_message_id` key at all.
+
+    Any value (even empty or null) is refused: a send never names a message.
+    Invalid JSON is left to `_assemble_payload`, which reports it.
+    """
+    try:
+        raw: Any = json.loads(payload_json)
+    except json.JSONDecodeError:
+        return False
+    return isinstance(raw, dict) and "bot_message_id" in raw
+
+
 def _assemble_payload(
     *,
     payload_json: str | None,
@@ -707,7 +732,13 @@ def chat_send(
     json_mode: bool,
     thread_messages_raw: tuple[str, ...],
 ) -> None:
-    """Send a bot message to users, channels, or teams.
+    """Send a new bot message to users, channels, or teams.
+
+    Every send posts a new message. Dailybot creates its id and returns it as
+    bot_message_id (shown as "Message ID"; --json prints it). Keep that id only
+    to edit the message later with `dailybot chat update <bot_message_id>`
+    (within 72h). Never invent a bot_message_id: a send carries none, and an
+    id Dailybot did not create is refused.
 
     \b
       dailybot chat send -c C0123456789 -m "Deploy finished 🚀"
@@ -758,6 +789,9 @@ def chat_send(
                 "--send-as-user <uuid> explicitly (this needs a login session)."
             )
             raise SystemExit(1)
+    if payload_json is not None and _payload_names_a_message(payload_json):
+        print_error(SEND_WITH_BOT_MESSAGE_ID_ERROR)
+        raise SystemExit(1)
     payload: dict[str, Any] = _assemble_payload(
         payload_json=payload_json,
         metadata=metadata,
@@ -822,6 +856,10 @@ def chat_update(
     json_mode: bool,
 ) -> None:
     """Edit a previously sent message by its bot_message_id.
+
+    BOT_MESSAGE_ID is the id a send returned (`chat send --json` prints it, as
+    does each --thread-message reply), never one you choose: an id Dailybot did
+    not create is refused. Send the message's targets again with the new content.
 
     \b
       dailybot chat update <bot_message_id> -c C0123 -m "Status: DONE ✅"

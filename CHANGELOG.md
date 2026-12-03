@@ -9,6 +9,19 @@ Do not edit it by hand — your edits will be overwritten on the next release.
 
 <!-- version list -->
 
+## v3.30.1 (2026-12-03)
+
+### Bug Fixes
+
+- **chat**: Bot_message_id is update-only; never invent one
+  ([#164](https://github.com/DailybotHQ/cli/pull/164),
+  [`78f2cd6`](https://github.com/DailybotHQ/cli/commit/78f2cd615f00c19ffdd9ed32207d6d101f09fd76))
+
+- **chat**: Refuse any bot_message_id key on send; README splits CLI vs API refusal
+  ([#164](https://github.com/DailybotHQ/cli/pull/164),
+  [`78f2cd6`](https://github.com/DailybotHQ/cli/commit/78f2cd615f00c19ffdd9ed32207d6d101f09fd76))
+
+
 ## v3.30.0 (2026-12-03)
 
 ### Bug Fixes
