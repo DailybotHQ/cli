@@ -165,6 +165,7 @@ tests/                       # pytest suite (file naming: *_test.py)
 ├── logout_pair_test.py      # logout revokes the pair (Bearer or refresh-body form)
 ├── auth_backend_unavailable_test.py # 503 auth_backend_unavailable: bounded retry, never a logout
 ├── standalone_org_login_test.py # standalone Dailybot orgs in the login picker
+├── kudos_send_as_user_test.py # kudos give --send-as-user (admin-only, in a member's name)
 ├── effective_tier_test.py   # cached plan tier refreshed from /v1/organization/
 ├── org_channels_test.py     # `dailybot org` chat platforms (ChatPlatformSummary)
 ├── cli_auth_deprecation_test.py # the cli_auth_deprecated notice on email-code sign-in

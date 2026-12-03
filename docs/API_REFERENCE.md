@@ -288,11 +288,13 @@ Creating and configuring forms/check-ins (as opposed to filling them in). All au
 
 ### `dailybot kudos` (group) — user-scoped, Bearer or API key auth
 
-#### `dailybot kudos give [--to <user>] [--team <team>] --message <text> [--value <uuid>] [--yes] [--json]`
+#### `dailybot kudos give [--to <user>] [--team <team>] --message <text> [--value <uuid>] [--send-as-user <user-uuid>] [--yes] [--json]`
 
 Gives kudos to a user, a team, or both. Users are resolved by name (exact then partial match) against `GET /v1/users/`. Teams are resolved by name against `GET /v1/teams/` (server-scoped by role). At least one of `--to` / `--team` is required.
 
 The POST `/v1/kudos/` payload uses a single `receivers` list of UUIDs (users and teams merged — the server resolves each UUID's type); the backend manager expands team UUIDs into their active members and excludes the caller, so giving kudos to a team you belong to is valid. (The legacy `user_uuid_receivers` / `team_uuid_receivers` fields are still accepted server-side during a deprecation window, but the CLI now sends `receivers`.)
+
+`--send-as-user <user-uuid>` (organization admins only) adds `send_as_user` to the body: the kudos is given in that member's name, and the kudos rules (no kudos to yourself, daily limits) apply to that member. The member must be active in the caller's organization. The refusals are `403 org_admin_required` (nothing is created), `400 send_as_user_invalid_uuid`, `400 send_as_user_not_found` and `400 send_as_user_conflict` (sent with `by_dailybot` or `is_anonymous`, which the CLI never sends); `kudos give` maps each to its own message. An API that predates the field ignores it and gives the kudos as the caller, so this flag needs an API that supports it.
 
 | Flag | Short | Notes |
 |------|-------|-------|
@@ -300,6 +302,7 @@ The POST `/v1/kudos/` payload uses a single `receivers` list of UUIDs (users and
 | `--team` | | Team name or UUID. Optional when `--to` is provided. |
 | `--message` | `-m` | Kudos message. Required. |
 | `--value` | | Optional company value UUID. |
+| `--send-as-user` | | Give the kudos in the name of this member (user UUID). Org admins only. The confirmation names the member from your directory; the success line names them only when the server's answer confirms it, and warns otherwise. |
 | `--yes` | `-y` | Skip confirmation prompt. |
 | `--json` | | Machine-readable JSON output. |
 
@@ -445,7 +448,7 @@ Server-side `code` values mapped to messages (see `ERROR_CODE_MESSAGES` in `comm
 | `free_plan_daily_limit_exceeded` | 403 → exit 4 |
 | `send_as_user_conflict` | 400 → exit 2 |
 | `send_as_user_invalid_uuid` | 400 → exit 2 |
-| `send_as_user_not_found` | 404 → exit 5 |
+| `send_as_user_not_found` | 404 → exit 5 on `chat send`; 400 → exit 2 on `kudos give` |
 
 The CLI dispatches on the machine-readable `code` field (never the `detail` prose). `plan_upgrade_required` additionally surfaces the `upgrade_url` from the payload.
 
@@ -743,7 +746,7 @@ key, so all of these commands work with `DAILYBOT_API_KEY` set even without
 | `GET` | `/v1/teams/` | — | `{ results: [{ uuid, name, active, members_count, is_default }], next? }` | Server-scoped: admins see all, members see own |
 | `GET` | `/v1/teams/<uuid>/` | — | `{ uuid, name, active, ... }` | Same scoping |
 | `GET` | `/v1/teams/<uuid>/members/` | — | `[{ uuid, full_name, email }]` | Members of a team the caller can see |
-| `POST` | `/v1/kudos/` | `{ content, receivers: [...uuid], users_receivers?: [...], teams_receivers?: [...], company_value? }` | `{ uuid }` | `receivers` = users+teams merged (validation); `users_receivers`/`teams_receivers` drive team expansion. Payload contract is being reconciled server-side — see the integration prompt. 406 = daily limit |
+| `POST` | `/v1/kudos/` | `{ content, receivers: [...uuid], users_receivers?: [...], teams_receivers?: [...], company_value?, send_as_user? }` | `{ uuid }` | `receivers` = users+teams merged (validation); `users_receivers`/`teams_receivers` drive team expansion. `send_as_user` (`--send-as-user`, org admins only) gives the kudos in that member's name; sent only when set. Refusals: 403 `org_admin_required`, 400 `send_as_user_invalid_uuid` / `send_as_user_not_found` / `send_as_user_conflict`. 406 = daily limit |
 | `GET` | `/v1/kudos/` | `?filter=kudos_received\|kudos_given` (the CLI accepts `received`/`given` and the `KUDOS_*` forms and normalizes them), shared list params (all optional) | `{ count, next, previous, results }` | `kudos list` |
 | `GET` | `/v1/kudos/organization/` | list flags | `{count, next, previous, results}` | `kudos org`; admin-only (Bearer or X-API-KEY) |
 | `GET` | `/v1/kudos/wall-of-fame/` | `?limit` (optional) | `{ top_receiver, top_giver, dna_distribution, leaderboard: { count, next, previous, results }, leaderboard_summary }` | `kudos wall-of-fame` |
