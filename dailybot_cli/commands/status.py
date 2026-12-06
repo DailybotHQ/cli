@@ -14,8 +14,8 @@ from dailybot_cli.api_client import (
 from dailybot_cli.commands.public_api_helpers import (
     EXIT_PERMISSION_DENIED,
     PAYWALL_CODE,
-    exit_for_api_error,
     refresh_signed_in_org_tier,
+    resolve_error_message,
     with_upgrade_url,
 )
 from dailybot_cli.config import get_agent_auth, get_api_key, get_token
@@ -73,9 +73,11 @@ def _check_auth() -> None:
             # The plan refused the check: the credential authenticated.
             _exit_for_paywall(e)
         if e.status_code == HTTP_FORBIDDEN and e.code in ACCEPTED_CREDENTIAL_REFUSAL_CODES:
-            # Another plan or role gate (the same set the client keeps over a rejected
-            # retry): the credential authenticated; the shared message explains it.
-            exit_for_api_error(e, False)
+            # Another plan, role or scope gate (the same set the client keeps over a
+            # rejected retry): the credential authenticated. The resolver words each
+            # code for any door (a guest hears about role, not Labels).
+            print_error(resolve_error_message(e))
+            raise SystemExit(EXIT_PERMISSION_DENIED)
         # Every other 401/403 (bare, or coded like `invalid_credentials`) rejects it.
         if e.status_code in (401, 403):
             if token and api_key:

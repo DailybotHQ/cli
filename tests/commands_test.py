@@ -1298,6 +1298,41 @@ class TestStatusCommand:
         assert result.exit_code == 4
         assert "invalid or expired" not in result.output
 
+    @pytest.mark.parametrize(
+        ("code", "expected"),
+        [
+            ("guest_not_allowed", "role limit"),
+            ("insufficient_scope", ""),
+            ("org_admin_required", ""),
+        ],
+    )
+    @patch("dailybot_cli.commands.status.get_api_key")
+    @patch("dailybot_cli.commands.status.get_token")
+    @patch("dailybot_cli.commands.status.DailyBotClient")
+    def test_status_auth_accepted_gates_exit_4_with_their_message(
+        self,
+        mock_client_cls: MagicMock,
+        mock_get_token: MagicMock,
+        mock_get_api_key: MagicMock,
+        code: str,
+        expected: str,
+        runner: CliRunner,
+    ) -> None:
+        """Every accepted-credential gate exits 4; a guest hears about role, not Labels."""
+        from dailybot_cli.api_client import APIError
+
+        mock_get_token.return_value = "tok"
+        mock_get_api_key.return_value = None
+        mock_client: MagicMock = mock_client_cls.return_value
+        mock_client.auth_status.side_effect = APIError(403, "Refused.", code=code)
+
+        result = runner.invoke(cli, ["status", "--auth"])
+        output: str = " ".join(result.output.split())
+        assert result.exit_code == 4
+        assert "invalid or expired" not in output
+        assert "Labels" not in output
+        assert expected in output
+
     @patch("dailybot_cli.commands.status.get_api_key")
     @patch("dailybot_cli.commands.status.get_token")
     @patch("dailybot_cli.commands.status.DailyBotClient")

@@ -103,7 +103,7 @@ With `--auth`: verifies credentials. Tries OTP login first, then API key. The cl
 |--------|------|-------------|
 | `401`, bare `403`, or a credential rejection such as `403 invalid_credentials` | `1` | rejected credential (login invalid or expired / API key invalid) |
 | `402` or `403` `plan_upgrade_required` | `4` | credentials are valid, the plan refuses the check; points to `dailybot me` and keeps the server's `upgrade_url` |
-| `403` plan, role or scope gate (`insufficient_role`, `org_admin_required`, `member_in_scope_required`, `insufficient_scope`, `guest_not_allowed`, `plan_free_api_keys_forbidden`, `plan_missing_core_api_integrations`) | `4` | the shared message for that code |
+| `403` plan, role or scope gate (`insufficient_role`, `org_admin_required`, `member_in_scope_required`, `insufficient_scope`, `guest_not_allowed`, `plan_free_api_keys_forbidden`, `plan_missing_core_api_integrations`) | `4` | that code's message, worded for any door (a guest is told it is a role limit) |
 
 ### `dailybot update [MESSAGE] [--done X] [--doing Y] [--blocked Z]`
 
@@ -868,7 +868,7 @@ not a dead session: it keeps the server's `detail` and `code`.
 | Any | `APIError(status_code, detail)` | All commands wrap calls in `try/except APIError` |
 | 401 (bearer) | `_handle_response` rewrites detail to "Session expired. Run 'dailybot login' to re-authenticate.", keeps the server's sentence in `extra["server_detail"]` (a refused refresh's code and sentence win), and removes the stored login when it still holds the refused token (`extra["session_cleared"]`; never for `DAILYBOT_CLI_TOKEN`) | `exit_for_api_error` prints the server response and that the saved sign-in was removed. Multiple commands also catch and prefix with their own context |
 | 401 (api_key) | passes through with the backend's `detail` and `code` | `agent configure` treats it as an invalid key |
-| 403 (either credential) | passes through with the backend's `detail` and `code` (never rewritten to "Session expired") | Commands dispatch on `code` via `ERROR_CODE_MESSAGES`; agent commands use `agent_error_message` (`plan_upgrade_required` explains the agent-key scope and appends `upgrade_url`; `invalid_credentials` mentions a deleted agent). `agent configure` treats a 403 `plan_upgrade_required` as a valid key that is out of scope, and any other 401/403 as an invalid key |
+| 403 (either credential) | passes through with the backend's `detail` and `code` (never rewritten to "Session expired") | Commands dispatch on `code` via `ERROR_CODE_MESSAGES`; agent commands use `agent_error_message` (`plan_upgrade_required` explains the agent-key scope and appends `upgrade_url`; `invalid_credentials` mentions a deleted agent). `agent configure` treats a 403 accepted-credential refusal (`ACCEPTED_CREDENTIAL_REFUSAL_CODES`: plan, role and scope gates such as `plan_upgrade_required`, `insufficient_scope`, `guest_not_allowed`) as a valid key that is out of scope, and any other 401/403 as an invalid key |
 | 400 with a known `code` | passes through | Agent commands and `agent register` show the code's message; an unknown or absent code shows `detail` |
 | 400 with "ai processing failed" | — | `update.py` rewrites to a support-contact message |
 | 429 | passes through (`retry_after` from the `Retry-After` header) | A known `code` (`registration_rate_limited`, `free_plan_daily_limit_exceeded`) shows its message plus "Try again in Ns."; without a code, `agent email send` says "Hourly email limit exceeded" and `agent register` says "Rate limited." with the wait |
