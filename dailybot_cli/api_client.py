@@ -96,6 +96,7 @@ DEVICE_GRANT_TYPE: str = "urn:ietf:params:oauth:grant-type:device_code"
 ACCESS_TOKEN_EXPIRED_CODE: str = "access_token_expired"
 SESSION_REVOKED_CODE: str = "session_revoked"
 HTTP_UNAUTHORIZED: int = 401
+HTTP_FORBIDDEN: int = 403
 
 # 503 auth_backend_unavailable (CONTRACT_SESSION §7, W1, L38): the server's auth
 # backend is briefly down. Transient by definition: retried with a bounded wait,
@@ -114,6 +115,34 @@ AUTH_BACKEND_DEFAULT_RETRY_AFTER_SECS: float = 2.0
 # sends `X-API-KEY` first even though a Bearer session exists, and without this the
 # CLI would tell an already-signed-in user to run `dailybot login`.
 _ACTOR_REQUIRED_CODE: str = "actor_required"
+
+
+def _refusal_code(response: httpx.Response) -> str | None:
+    """The machine-readable ``code`` of a refusal body, if it carries one."""
+    try:
+        body: Any = response.json()
+    except Exception:
+        return None
+    code: Any = body.get("code") if isinstance(body, dict) else None
+    return code if isinstance(code, str) and code else None
+
+
+def _keep_coded_refusal(first: httpx.Response, final: httpx.Response) -> httpx.Response:
+    """Keep a coded 403 when the alternate credential's answer only rejects that credential.
+
+    A 403 that carries a ``code`` (``plan_upgrade_required``, a role refusal, ...)
+    accepted the first credential and refused the call. When the retry with the other
+    credential then answers a 401 or an uncoded 403, that says nothing about the call:
+    surfacing it would tell a signed-in person their session expired. A retry that
+    succeeds, or that answers anything else, still wins.
+    """
+    if first.status_code != HTTP_FORBIDDEN or _refusal_code(first) is None:
+        return final
+    if final.status_code == HTTP_UNAUTHORIZED or (
+        final.status_code == HTTP_FORBIDDEN and _refusal_code(final) is None
+    ):
+        return first
+    return final
 
 
 def _is_auth_retryable(response: httpx.Response) -> bool:
@@ -697,6 +726,7 @@ class DailyBotClient:
                 lambda: httpx.request(method, url, **kwargs), method=method
             )
 
+        before_alt: httpx.Response = response
         if _is_auth_retryable(response):
             alt: dict[str, str] | None = self._alt_auth_headers()
             if alt is not None:
@@ -711,7 +741,7 @@ class DailyBotClient:
                 lambda: httpx.request(method, url, **kwargs), method=method
             )
 
-        return response
+        return _keep_coded_refusal(before_alt, response)
 
     def _request(
         self,
@@ -779,6 +809,7 @@ class DailyBotClient:
             kwargs["headers"] = self._replay_headers(self._headers(), files, content, extra_headers)
             response = self._dispatch_guarded(method, url, **kwargs)
 
+        before_alt: httpx.Response = response
         if _is_auth_retryable(response) and not self._is_final_person_refusal(url, response):
             alt: dict[str, str] | None = self._alt_auth_headers()
             if alt is not None:
@@ -798,7 +829,7 @@ class DailyBotClient:
             )
             response = self._dispatch_guarded(method, url, **kwargs)
 
-        return response
+        return _keep_coded_refusal(before_alt, response)
 
     @staticmethod
     def _replay_headers(
