@@ -2444,6 +2444,23 @@ class TestCodedRefusalSurvivesAltRetry:
         assert exc_info.value.code == "plan_upgrade_required"
         assert exc_info.value.credential == "bearer"
 
+    def test_role_refusal_then_401_keeps_the_role_refusal(self) -> None:
+        """Every authorization refusal is an accepted credential, not just the paywall."""
+        client = DailyBotClient(api_url="http://test.com", token="member-tok", api_key="stale-key")
+        refused: MagicMock = self._response(
+            403, {"detail": "Admins only.", "code": "insufficient_role"}
+        )
+        rejected: MagicMock = self._response(401, {"detail": "Invalid API key"})
+
+        with (
+            patch("dailybot_cli.api_client.httpx.get", side_effect=[refused, rejected]),
+            pytest.raises(APIError) as exc_info,
+        ):
+            client.auth_status()
+
+        assert exc_info.value.code == "insufficient_role"
+        assert exc_info.value.credential == "bearer"
+
     def test_credential_rejection_first_keeps_the_retry_answer(self) -> None:
         """Only an accepted-credential refusal is kept; a rejected first credential is not."""
         client = DailyBotClient(api_url="http://test.com", token="dead-tok", api_key="bad-key")

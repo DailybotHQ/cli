@@ -117,10 +117,20 @@ AUTH_BACKEND_DEFAULT_RETRY_AFTER_SECS: float = 2.0
 _ACTOR_REQUIRED_CODE: str = "actor_required"
 
 
-# 403 codes that mean "the credential authenticated, the call is not allowed". Every
-# other 401/403 — bare, or coded like `invalid_credentials` — rejects the credential.
+# 403 codes that mean "the credential authenticated, the call is not allowed" (plan
+# and role gates). Every other 401/403 — bare, or coded like `invalid_credentials` —
+# rejects the credential.
 PLAN_UPGRADE_REQUIRED_CODE: str = "plan_upgrade_required"
-ACCEPTED_CREDENTIAL_REFUSAL_CODES: frozenset[str] = frozenset({PLAN_UPGRADE_REQUIRED_CODE})
+ACCEPTED_CREDENTIAL_REFUSAL_CODES: frozenset[str] = frozenset(
+    {
+        PLAN_UPGRADE_REQUIRED_CODE,
+        "plan_free_api_keys_forbidden",
+        "plan_missing_core_api_integrations",
+        "insufficient_role",
+        "member_in_scope_required",
+        "org_admin_required",
+    }
+)
 
 
 def _refusal_code(response: httpx.Response) -> str | None:

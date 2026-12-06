@@ -700,12 +700,18 @@ def _uuid_list(uuids: list[Any]) -> str:
     return f"{shown}{more}"
 
 
+def with_upgrade_url(message: str, extra: dict[str, Any]) -> str:
+    """Append the server's ``upgrade_url`` (when it sent one) to a paywall message."""
+    upgrade_url: Any = extra.get("upgrade_url")
+    if isinstance(upgrade_url, str) and upgrade_url.strip():
+        return f"{message} Upgrade at: {upgrade_url.strip()}"
+    return message
+
+
 def _augment_code_message(base: str, code: str, extra: dict[str, Any]) -> str:
     """Enrich a code's base message with machine-readable `extra` context."""
     if code == "plan_upgrade_required":
-        upgrade_url: Any = extra.get("upgrade_url")
-        if upgrade_url:
-            return f"{base} Upgrade at: {upgrade_url}"
+        return with_upgrade_url(base, extra)
     elif code == "insufficient_role":
         required: Any = extra.get("required_role")
         current: Any = extra.get("current_role")
