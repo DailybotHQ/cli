@@ -668,7 +668,7 @@ dailybot login --email=user@example.com --code=123456 --org=abc-123
 dailybot status --auth
 ```
 
-> **Multi-org sign-in needs CLI 3.29.6 or later.** Dailybot chooses the organization when the code is verified, so `--email --code --org` on 3.29.3 or older cannot finish a multi-org sign-in. Run `dailybot upgrade` (or `dailybot version` to see what you have). Single-organization accounts, the interactive `dailybot login` and `dailybot login --device` are unaffected.
+> **Multi-org sign-in needs CLI 3.29.6 or later.** Dailybot chooses the organization when the code is verified, so `--email --code --org` before 3.29.6 cannot finish a multi-org sign-in. Run `dailybot upgrade` (or `dailybot version` to see what you have). Single-organization accounts, the interactive `dailybot login` and `dailybot login --device` are unaffected.
 
 The CLI signs in with its own session (a login token, or the access/refresh pair from `--device`) sent as a Bearer header. It never reads or stores browser cookies, so changes to how the Dailybot web app keeps its session do not affect the CLI.
 

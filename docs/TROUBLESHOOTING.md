@@ -68,7 +68,7 @@ Dailybot is retiring the email-code sign-in in favour of the browser sign-in. Wh
 
 ### Multi-org login with `--email --code --org` does not finish
 
-Dailybot chooses the organization when the code is verified. CLI 3.29.3 and older picked it from step 1's answer instead, so a non-interactive multi-org sign-in cannot finish on them. Check with `dailybot version`, run `dailybot upgrade` (3.29.6 or later), then request a new code (`dailybot login --email=…`) and run step 2 with `--org=<uuid>`. Steps 1 and 2 no longer need to run on the same machine.
+Dailybot chooses the organization when the code is verified. CLIs before 3.29.6 picked it from step 1's answer instead, so a non-interactive multi-org sign-in cannot finish on them. Check with `dailybot version`, run `dailybot upgrade` (3.29.6 or later), then request a new code (`dailybot login --email=…`) and run step 2 with `--org=<uuid>`. Steps 1 and 2 no longer need to run on the same machine.
 
 ### `status --auth`: "Your credentials are valid, but `status --auth` needs a paid Dailybot plan"
 

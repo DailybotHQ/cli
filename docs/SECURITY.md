@@ -267,10 +267,10 @@ download fails, and an unwritable path is a clear error rather than a crash.
 
 The login flow is two HTTP calls:
 
-1. `request_code(email)` → API generates and emails an OTP. Any organization list in the answer is informational; the CLI never chooses the organization from it.
+1. `request_code(email)` → API generates and emails an OTP. It always answers the same sentence with an empty organization list, for any email; the organizations come from verify-code, once the code is proven.
 2. `verify_code(email, code, organization_uuid?)` → consumes the OTP and returns a Bearer token. On a multi-org account without an organization it answers `requires_organization_selection` with the list, and the CLI sends the **same** code once more with the chosen `organization_uuid` (interactive picker or `--org`).
 
-The server always applies this hardened email-code sign-in; it is no longer behind a switch. CLI 3.29.6 is the minimum that finishes a non-interactive multi-org sign-in (`--email --code --org`); older CLIs relied on request-code's list.
+The server always applies this hardened email-code sign-in; it is no longer behind a switch. CLI 3.29.6 is the minimum that finishes a non-interactive multi-org sign-in (`--email --code --org`); CLIs before 3.29.6 relied on request-code's list.
 
 Critical invariant: **calling `request_code` again invalidates any pending OTP for that email.** This is why step 2 never re-issues `request_code`: the optional `org_cache.json` (10-minute life) only supplies the integer `organization_id` for servers that still read it. Breaking this would silently invalidate users' codes.
 
