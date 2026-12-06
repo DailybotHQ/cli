@@ -1,12 +1,16 @@
 """Status command for Dailybot CLI."""
 
 import json as json_mod
-from typing import Any
+from typing import Any, NoReturn
 
 import click
 
 from dailybot_cli.api_client import APIError, DailyBotClient
-from dailybot_cli.commands.public_api_helpers import PAYWALL_CODE, exit_for_api_error
+from dailybot_cli.commands.public_api_helpers import (
+    EXIT_PERMISSION_DENIED,
+    PAYWALL_CODE,
+    exit_for_api_error,
+)
 from dailybot_cli.config import get_agent_auth, get_api_key, get_token
 from dailybot_cli.display import (
     console,
@@ -17,12 +21,24 @@ from dailybot_cli.display import (
     print_success,
 )
 
-_AUTH_CHECK_CODE_MESSAGES: dict[str, str] = {
-    PAYWALL_CODE: (
-        "Your credentials are valid, but `status --auth` needs a paid Dailybot plan. "
-        "Run `dailybot me` to see who you are signed in as."
-    ),
-}
+HTTP_PAYMENT_REQUIRED: int = 402
+HTTP_FORBIDDEN: int = 403
+_CODED_REFUSAL_STATUSES: tuple[int, ...] = (HTTP_PAYMENT_REQUIRED, HTTP_FORBIDDEN)
+
+AUTH_CHECK_PAYWALL_MESSAGE: str = (
+    "Your credentials are valid, but `status --auth` needs a paid Dailybot plan. "
+    "Run `dailybot me` to see who you are signed in as."
+)
+
+
+def _exit_for_paywall(error: APIError) -> NoReturn:
+    """The plan refused the check: the credential is valid. Keep the server's upgrade link."""
+    upgrade_url: Any = (getattr(error, "extra", {}) or {}).get("upgrade_url")
+    message: str = AUTH_CHECK_PAYWALL_MESSAGE
+    if isinstance(upgrade_url, str) and upgrade_url.strip():
+        message = f"{message} Upgrade at: {upgrade_url.strip()}"
+    print_error(message)
+    raise SystemExit(EXIT_PERMISSION_DENIED)
 
 
 def _check_auth() -> None:
@@ -47,10 +63,12 @@ def _check_auth() -> None:
         with console.status("Checking authentication..."):
             data: dict[str, Any] = client.auth_status()
     except APIError as e:
-        if e.status_code == 403 and e.code:
-            # A coded 403 (e.g. `plan_upgrade_required`) accepted the credential and
-            # refused the call: it is not an expired session.
-            exit_for_api_error(e, False, code_overrides=_AUTH_CHECK_CODE_MESSAGES)
+        if e.status_code in _CODED_REFUSAL_STATUSES and e.code:
+            # Only a 401 rejects the credential. A coded 402/403 (e.g.
+            # `plan_upgrade_required`) accepted it and refused the call.
+            if e.code == PAYWALL_CODE:
+                _exit_for_paywall(e)
+            exit_for_api_error(e, False)
         if e.status_code in (401, 403):
             if token and api_key:
                 print_error(
