@@ -117,8 +117,8 @@ AUTH_BACKEND_DEFAULT_RETRY_AFTER_SECS: float = 2.0
 _ACTOR_REQUIRED_CODE: str = "actor_required"
 
 
-# 403 codes that mean "the credential authenticated, the call is not allowed" (plan
-# and role gates). Every other 401/403 — bare, or coded like `invalid_credentials` —
+# 403 codes that mean "the credential authenticated, the call is not allowed" (plan,
+# role and scope gates). Every other 401/403 — bare, or coded like `invalid_credentials` —
 # rejects the credential.
 PLAN_UPGRADE_REQUIRED_CODE: str = "plan_upgrade_required"
 ACCEPTED_CREDENTIAL_REFUSAL_CODES: frozenset[str] = frozenset(

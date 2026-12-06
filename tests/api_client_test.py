@@ -2461,7 +2461,8 @@ class TestCodedRefusalSurvivesAltRetry:
         assert exc_info.value.code == "insufficient_role"
         assert exc_info.value.credential == "bearer"
 
-    def test_scope_refusal_then_coded_rejection_keeps_the_scope_refusal(self) -> None:
+    @pytest.mark.parametrize("code", ["insufficient_scope", "guest_not_allowed"])
+    def test_scope_refusal_then_coded_rejection_keeps_the_scope_refusal(self, code: str) -> None:
         """A preferred key refused on a person door keeps that answer over a dead session."""
         client = DailyBotClient(
             api_url="http://test.com",
@@ -2469,9 +2470,7 @@ class TestCodedRefusalSurvivesAltRetry:
             api_key="org-key",
             prefer_api_key=True,
         )
-        refused: MagicMock = self._response(
-            403, {"detail": "Needs a person.", "code": "insufficient_scope"}
-        )
+        refused: MagicMock = self._response(403, {"detail": "Refused.", "code": code})
         dead: MagicMock = self._response(
             403, {"detail": "Invalid credentials.", "code": "invalid_credentials"}
         )
@@ -2482,7 +2481,7 @@ class TestCodedRefusalSurvivesAltRetry:
         ):
             client.auth_status()
 
-        assert exc_info.value.code == "insufficient_scope"
+        assert exc_info.value.code == code
         assert exc_info.value.credential == "api_key"
 
     def test_credential_rejection_first_keeps_the_retry_answer(self) -> None:
