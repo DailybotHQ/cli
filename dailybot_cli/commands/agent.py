@@ -8,7 +8,7 @@ from typing import Any
 import click
 
 from dailybot_cli import ledger
-from dailybot_cli.api_client import APIError, DailyBotClient
+from dailybot_cli.api_client import PLAN_UPGRADE_REQUIRED_CODE, APIError, DailyBotClient
 from dailybot_cli.commands.agent_messenger import (
     agent_ask,
     agent_connect,
@@ -102,7 +102,7 @@ _CHALLENGE_UNREADABLE_MESSAGE: str = (
     "for it: run `dailybot upgrade`, then try again."
 )
 _CHALLENGE_EXPIRED_CODE: str = "challenge_expired"
-_SCOPE_REFUSAL_CODE: str = "plan_upgrade_required"
+_SCOPE_REFUSAL_CODE: str = PLAN_UPGRADE_REQUIRED_CODE
 _RATE_LIMITED_MESSAGE: str = "Rate limited."
 _RATE_LIMITED_DEFAULT_HINT: str = "Try again in a few minutes."
 

@@ -97,7 +97,7 @@ Best-effort token revocation + clears local credentials. Always succeeds locally
 
 Without `--auth`: lists today's pending check-ins.
 
-With `--auth`: verifies credentials. Tries OTP login first, then API key. A rejected credential exits `1`; a plan refusal (a valid free-plan session) exits `4`. A `401`, or any `403` other than `plan_upgrade_required` (bare, or a credential rejection such as `invalid_credentials`), is reported as a rejected credential. A `402` or `403` `plan_upgrade_required` accepted the credential and refused the call, so it is not reported as an expired session (and when the client's retry with the other credential is only rejected, the paywall answer is kept): `plan_upgrade_required` (free plan) says the credentials are valid, points to `dailybot me`, keeps the server's `upgrade_url`, and exits `4`.
+With `--auth`: verifies credentials. Tries OTP login first, then API key. A rejected credential exits `1`; a plan refusal (a valid free-plan session) exits `4`. A `401`, or any `403` other than `plan_upgrade_required` (bare, or a credential rejection such as `invalid_credentials`), is reported as a rejected credential. A `402` or `403` `plan_upgrade_required` accepted the credential and refused the call, so it is not reported as an expired session (the client retries a `403` with the other credential and keeps the paywall answer when that retry is only rejected; a `402` is not retried): `plan_upgrade_required` (free plan) says the credentials are valid, points to `dailybot me`, keeps the server's `upgrade_url`, and exits `4`.
 
 ### `dailybot update [MESSAGE] [--done X] [--doing Y] [--blocked Z]`
 

@@ -9,8 +9,7 @@ from dailybot_cli.api_client import APIError, DailyBotClient
 from dailybot_cli.commands.public_api_helpers import (
     EXIT_PERMISSION_DENIED,
     PAYWALL_CODE,
-    _signed_in_org_uuid,
-    refresh_cached_tier,
+    refresh_signed_in_org_tier,
 )
 from dailybot_cli.config import get_agent_auth, get_api_key, get_token
 from dailybot_cli.display import (
@@ -37,7 +36,7 @@ def _exit_for_paywall(error: APIError) -> NoReturn:
 
     Re-reads the effective tier like the shared paywall path, so the cache matches.
     """
-    refresh_cached_tier(_signed_in_org_uuid())
+    refresh_signed_in_org_tier()
     upgrade_url: Any = (getattr(error, "extra", {}) or {}).get("upgrade_url")
     message: str = AUTH_CHECK_PAYWALL_MESSAGE
     if isinstance(upgrade_url, str) and upgrade_url.strip():

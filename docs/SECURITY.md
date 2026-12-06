@@ -268,7 +268,7 @@ download fails, and an unwritable path is a clear error rather than a crash.
 The login flow is two HTTP calls:
 
 1. `request_code(email)` → API generates and emails an OTP. It always answers the same sentence with an empty organization list, for any email; the organizations come from verify-code, once the code is proven.
-2. `verify_code(email, code, organization_uuid?)` → consumes the OTP and returns a Bearer token. On a multi-org account without an organization it answers `requires_organization_selection` with the list, and the CLI sends the **same** code once more with the chosen `organization_uuid` (interactive picker or `--org`).
+2. `verify_code(email, code, organization_uuid?)` → returns a Bearer token when the organization is known. On a multi-org account without an organization it answers `requires_organization_selection` with the list **without spending the code**, and the CLI verifies again with the same code and the chosen `organization_uuid` (interactive picker or `--org`).
 
 The server always applies this hardened email-code sign-in; it is no longer behind a switch. CLI 3.29.6 is the minimum that finishes a non-interactive multi-org sign-in (`--email --code --org`); CLIs before 3.29.6 relied on request-code's list.
 

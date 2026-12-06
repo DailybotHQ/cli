@@ -11,6 +11,7 @@ import questionary
 
 from dailybot_cli.api_client import (
     AUTH_BACKEND_UNAVAILABLE_CODE,
+    PLAN_UPGRADE_REQUIRED_CODE,
     APIError,
     DailyBotClient,
     TransportError,
@@ -1247,7 +1248,7 @@ def exit_for_api_error(
 # The cached tier is re-read from `/v1/organization/` at most this often per org, and
 # only on a cached-free hit or a paywall code (L37) — never for a paid/unknown tier.
 TIER_REFRESH_MIN_INTERVAL_SECS: float = 600.0
-PAYWALL_CODE: str = "plan_upgrade_required"
+PAYWALL_CODE: str = PLAN_UPGRADE_REQUIRED_CODE
 
 
 def remember_effective_tier(organization: dict[str, Any], org_uuid: str | None) -> str | None:
@@ -1292,6 +1293,11 @@ def _signed_in_org_uuid() -> str | None:
     creds: dict[str, Any] | None = load_credentials()
     value: Any = creds.get("organization_uuid") if creds else None
     return value if isinstance(value, str) and value else None
+
+
+def refresh_signed_in_org_tier() -> str | None:
+    """Re-read the signed-in organization's tier (throttled); ``None`` when unknown."""
+    return refresh_cached_tier(_signed_in_org_uuid())
 
 
 def enforce_plan_access(action: str, *, json_mode: bool = False) -> None:

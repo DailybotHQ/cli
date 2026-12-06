@@ -1213,7 +1213,7 @@ class TestStatusCommand:
         assert result.exit_code == 1
         assert "Both credentials were rejected" in result.output
 
-    @patch("dailybot_cli.commands.status.refresh_cached_tier")
+    @patch("dailybot_cli.commands.status.refresh_signed_in_org_tier")
     @patch("dailybot_cli.commands.status.get_api_key")
     @patch("dailybot_cli.commands.status.get_token")
     @patch("dailybot_cli.commands.status.DailyBotClient")
@@ -1247,7 +1247,7 @@ class TestStatusCommand:
         assert "Upgrade at: https://app.example.com/billing" in " ".join(result.output.split())
         mock_refresh.assert_called_once()
 
-    @patch("dailybot_cli.commands.status.refresh_cached_tier")
+    @patch("dailybot_cli.commands.status.refresh_signed_in_org_tier")
     @patch("dailybot_cli.commands.status.get_api_key")
     @patch("dailybot_cli.commands.status.get_token")
     @patch("dailybot_cli.commands.status.DailyBotClient")
