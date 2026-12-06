@@ -9,6 +9,15 @@ Do not edit it by hand — your edits will be overwritten on the next release.
 
 <!-- version list -->
 
+## v3.31.3 (2026-12-06)
+
+### Bug Fixes
+
+- **auth**: Document the hardened sign-in release; status --auth no longer calls a paid-plan refusal
+  an expired session ([#166](https://github.com/DailybotHQ/cli/pull/166),
+  [`dee677d`](https://github.com/DailybotHQ/cli/commit/dee677d3b6196913d0f6899f7a4adce231590549))
+
+
 ## v3.31.2 (2026-12-06)
 
 ### Chores
