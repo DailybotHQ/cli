@@ -36,7 +36,7 @@ dev_sh = false
 # coding-agents-kit (ak) at its pinned tag; see [agents].
 agents = true
 # The released Dailybot CLI (pinned wheel) for progress reports; the checkout
-# under development is installed editable by the start hook.
+# under development is installed editable on demand with `dev_install`.
 dailybot = true
 # nvim + deepworkplan-vim as the default editor.
 editor = true
