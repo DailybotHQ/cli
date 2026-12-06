@@ -14,11 +14,11 @@
     },
     "dependency-upgrade": {
       "enabled": true,
-      "version": "v8.1.1"
+      "version": "v8.1.2"
     },
     "design-system": {
       "enabled": true,
-      "version": "v8.1.1"
+      "version": "v8.1.2"
     },
     "devcontainer": {
       "enabled": true,
