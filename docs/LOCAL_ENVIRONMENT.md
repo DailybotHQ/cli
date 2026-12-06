@@ -222,8 +222,8 @@ Inside this container, dck's mesh (`[herdr] mesh`) mirrors the host's Herdr cata
 and writes the peer SSH aliases, so `dbdev agents` and `herdr-peers list` both show
 every machine. The `~/.ssh_host` peers file is not mounted (dck never mounts the
 host's `~/.ssh`), so reaching a peer from inside goes through dck's aliases. Address
-a peer by the `<machine-id>:<pane>` ADDRESS that `list` prints (herdr-peers v2.4.1,
-pinned by dck v1.5.0).
+a peer by the `<machine-id>:<pane>` ADDRESS that `list` prints (herdr-peers v2.4.2;
+dck v1.5.0 bakes v2.4.1 and this repository raises the pin).
 
 **Satellites.** `docker/local/docker.sh satellite.*` still runs agent-workspace
 satellites from the `clivscodesatellite` service (profile `satellite`, so `up`
