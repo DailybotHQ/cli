@@ -119,11 +119,7 @@ _ACTOR_REQUIRED_CODE: str = "actor_required"
 
 def _refusal_code(response: httpx.Response) -> str | None:
     """The machine-readable ``code`` of a refusal body, if it carries one."""
-    try:
-        body: Any = response.json()
-    except Exception:
-        return None
-    code: Any = body.get("code") if isinstance(body, dict) else None
+    code: Any = _json_field(response, "code")
     return code if isinstance(code, str) and code else None
 
 
@@ -727,6 +723,7 @@ class DailyBotClient:
             )
 
         before_alt: httpx.Response = response
+        mode_before_alt: str | None = self._agent_auth_mode
         if _is_auth_retryable(response):
             alt: dict[str, str] | None = self._alt_auth_headers()
             if alt is not None:
@@ -741,7 +738,7 @@ class DailyBotClient:
                 lambda: httpx.request(method, url, **kwargs), method=method
             )
 
-        return _keep_coded_refusal(before_alt, response)
+        return self._settle_alt_retry(before_alt, response, mode_before_alt)
 
     def _request(
         self,
@@ -810,6 +807,7 @@ class DailyBotClient:
             response = self._dispatch_guarded(method, url, **kwargs)
 
         before_alt: httpx.Response = response
+        mode_before_alt: str | None = self._agent_auth_mode
         if _is_auth_retryable(response) and not self._is_final_person_refusal(url, response):
             alt: dict[str, str] | None = self._alt_auth_headers()
             if alt is not None:
@@ -829,7 +827,21 @@ class DailyBotClient:
             )
             response = self._dispatch_guarded(method, url, **kwargs)
 
-        return _keep_coded_refusal(before_alt, response)
+        return self._settle_alt_retry(before_alt, response, mode_before_alt)
+
+    def _settle_alt_retry(
+        self, before_alt: httpx.Response, final: httpx.Response, mode_before_alt: str | None
+    ) -> httpx.Response:
+        """Pick the answer to surface after the alternate-credential retry.
+
+        When the first credential's coded refusal is kept, the credential mode goes
+        back to that credential too, so ``APIError.credential`` names the one that
+        actually produced the answer.
+        """
+        kept: httpx.Response = _keep_coded_refusal(before_alt, final)
+        if kept is before_alt and final is not before_alt:
+            self._agent_auth_mode = mode_before_alt
+        return kept
 
     @staticmethod
     def _replay_headers(
