@@ -8,7 +8,11 @@ from typing import Any
 import click
 
 from dailybot_cli import ledger
-from dailybot_cli.api_client import PLAN_UPGRADE_REQUIRED_CODE, APIError, DailyBotClient
+from dailybot_cli.api_client import (
+    ACCEPTED_CREDENTIAL_REFUSAL_CODES,
+    APIError,
+    DailyBotClient,
+)
 from dailybot_cli.commands.agent_messenger import (
     agent_ask,
     agent_connect,
@@ -102,7 +106,6 @@ _CHALLENGE_UNREADABLE_MESSAGE: str = (
     "for it: run `dailybot upgrade`, then try again."
 )
 _CHALLENGE_EXPIRED_CODE: str = "challenge_expired"
-_SCOPE_REFUSAL_CODE: str = PLAN_UPGRADE_REQUIRED_CODE
 _RATE_LIMITED_MESSAGE: str = "Rate limited."
 _RATE_LIMITED_DEFAULT_HINT: str = "Try again in a few minutes."
 
@@ -112,8 +115,12 @@ def _key_is_refused(exc: APIError) -> bool:
 
     A 403 ``plan_upgrade_required`` means the key authenticated but the call is out of
     its scope (a self-registered key is least-privilege), so the key itself is valid.
+    The same holds for every plan, role and scope gate the client treats as an
+    accepted credential (:data:`ACCEPTED_CREDENTIAL_REFUSAL_CODES`).
     """
-    return exc.status_code in (401, 403) and exc.code != _SCOPE_REFUSAL_CODE
+    if exc.status_code == 403 and exc.code in ACCEPTED_CREDENTIAL_REFUSAL_CODES:
+        return False
+    return exc.status_code in (401, 403)
 
 
 def _resolve_agent_context(

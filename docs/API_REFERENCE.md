@@ -97,7 +97,13 @@ Best-effort token revocation + clears local credentials. Always succeeds locally
 
 Without `--auth`: lists today's pending check-ins.
 
-With `--auth`: verifies credentials. Tries OTP login first, then API key. A rejected credential exits `1`; a plan refusal (a valid free-plan session) exits `4`. A `401`, or a `403` that is bare or a credential rejection (such as `invalid_credentials`), is reported as a rejected credential; a `403` plan or role gate (`insufficient_role`, `org_admin_required`, `member_in_scope_required`, `plan_free_api_keys_forbidden`, `plan_missing_core_api_integrations`) shows the shared message and exits `4`. A `402` or `403` `plan_upgrade_required` accepted the credential and refused the call, so it is not reported as an expired session (the client retries a `403` with the other credential and keeps the paywall answer when that retry is only rejected; a `402` is not retried): `plan_upgrade_required` (free plan) says the credentials are valid, points to `dailybot me`, keeps the server's `upgrade_url`, and exits `4`.
+With `--auth`: verifies credentials. Tries OTP login first, then API key. The client retries a `403` with the other credential and keeps an accepted-credential refusal when that retry is only rejected (a `402` is not retried).
+
+| Answer | Exit | Reported as |
+|--------|------|-------------|
+| `401`, bare `403`, or a credential rejection such as `403 invalid_credentials` | `1` | rejected credential (login invalid or expired / API key invalid) |
+| `402` or `403` `plan_upgrade_required` | `4` | credentials are valid, the plan refuses the check; points to `dailybot me` and keeps the server's `upgrade_url` |
+| `403` plan, role or scope gate (`insufficient_role`, `org_admin_required`, `member_in_scope_required`, `insufficient_scope`, `guest_not_allowed`, `plan_free_api_keys_forbidden`, `plan_missing_core_api_integrations`) | `4` | the shared message for that code |
 
 ### `dailybot update [MESSAGE] [--done X] [--doing Y] [--blocked Z]`
 
