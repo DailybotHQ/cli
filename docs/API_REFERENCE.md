@@ -97,7 +97,7 @@ Best-effort token revocation + clears local credentials. Always succeeds locally
 
 Without `--auth`: lists today's pending check-ins.
 
-With `--auth`: verifies credentials. Tries OTP login first, then API key. Exits 1 if neither works. Only a `401` means the credential is invalid. A `402` or `403` that carries a `code` accepted the credential and refused the call, so it is not reported as an expired session: `plan_upgrade_required` (free plan) says the credentials are valid, points to `dailybot me`, keeps the server's `upgrade_url`, and exits `4`.
+With `--auth`: verifies credentials. Tries OTP login first, then API key. Exits 1 if neither works. A `401`, or a `403` without a `code`, is reported as a rejected credential. A `402` or `403` that carries a `code` accepted the credential and refused the call, so it is not reported as an expired session (and when the client's retry with the other credential is only rejected, the coded answer is kept): `plan_upgrade_required` (free plan) says the credentials are valid, points to `dailybot me`, keeps the server's `upgrade_url`, and exits `4`.
 
 ### `dailybot update [MESSAGE] [--done X] [--doing Y] [--blocked Z]`
 

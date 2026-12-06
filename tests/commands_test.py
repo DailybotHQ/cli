@@ -1213,6 +1213,7 @@ class TestStatusCommand:
         assert result.exit_code == 1
         assert "Both credentials were rejected" in result.output
 
+    @patch("dailybot_cli.commands.status.refresh_cached_tier")
     @patch("dailybot_cli.commands.status.get_api_key")
     @patch("dailybot_cli.commands.status.get_token")
     @patch("dailybot_cli.commands.status.DailyBotClient")
@@ -1221,6 +1222,7 @@ class TestStatusCommand:
         mock_client_cls: MagicMock,
         mock_get_token: MagicMock,
         mock_get_api_key: MagicMock,
+        mock_refresh: MagicMock,
         runner: CliRunner,
     ) -> None:
         """A 403 ``plan_upgrade_required`` means the credential was accepted and
@@ -1243,7 +1245,9 @@ class TestStatusCommand:
         assert "credentials are valid" in result.output
         assert "dailybot me" in result.output
         assert "Upgrade at: https://app.example.com/billing" in " ".join(result.output.split())
+        mock_refresh.assert_called_once()
 
+    @patch("dailybot_cli.commands.status.refresh_cached_tier")
     @patch("dailybot_cli.commands.status.get_api_key")
     @patch("dailybot_cli.commands.status.get_token")
     @patch("dailybot_cli.commands.status.DailyBotClient")
@@ -1252,6 +1256,7 @@ class TestStatusCommand:
         mock_client_cls: MagicMock,
         mock_get_token: MagicMock,
         mock_get_api_key: MagicMock,
+        mock_refresh: MagicMock,
         runner: CliRunner,
     ) -> None:
         """The API also answers ``plan_upgrade_required`` with 402; same reading as 403."""
