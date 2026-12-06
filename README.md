@@ -668,6 +668,10 @@ dailybot login --email=user@example.com --code=123456 --org=abc-123
 dailybot status --auth
 ```
 
+> **Multi-org sign-in needs CLI 3.29.6 or later.** Dailybot chooses the organization when the code is verified, so `--email --code --org` before 3.29.6 cannot finish a multi-org sign-in. Run `dailybot upgrade` (or `dailybot version` to see what you have). Single-organization accounts, the interactive `dailybot login` and `dailybot login --device` are unaffected.
+
+The CLI signs in with its own session: the login token, or the access token from `--device`, is sent as a Bearer header (the `--device` refresh token only goes to the refresh and logout doors). It never reads or stores browser cookies, so changes to how the Dailybot web app keeps its session do not affect the CLI.
+
 ### Agent profiles
 
 Configure a named agent identity so all agent commands use your preferred name and credentials automatically. Profiles are stored in `~/.config/dailybot/agents.json`.

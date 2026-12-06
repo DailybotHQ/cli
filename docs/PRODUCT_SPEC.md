@@ -26,10 +26,10 @@ It is a **public, open-source product** distributed through PyPI, Homebrew, and 
 | Feature | Command | Notes |
 |---------|---------|-------|
 | Email-OTP login | `dailybot login` | Interactive (prompted) or non-interactive (`--email --code`) |
-| Multi-org account support | `dailybot login --org=<uuid>` | Org list cached locally between step 1 and step 2 |
+| Multi-org account support | `dailybot login --org=<uuid>` | Organization chosen at verify-code; non-interactive multi-org needs CLI 3.29.6+ |
 | Logout (revoke token) | `dailybot logout` | Best-effort revocation; clears local credentials |
 | View pending check-ins | `dailybot status` | Lists today's pending follow-ups with their questions |
-| Verify auth | `dailybot status --auth` | Tries OTP login first, then API key |
+| Verify auth | `dailybot status --auth` | Tries OTP login first, then API key; a plan refusal is not reported as an expired session |
 | Submit a free-text update | `dailybot update "<message>"` | Dailybot AI parses and routes to the matching follow-ups |
 | Submit a structured update | `dailybot update --done X --doing Y --blocked Z` | Bypasses AI parsing |
 | List pending check-ins | `dailybot checkin list` | Pending follow-ups for today with question details |

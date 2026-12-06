@@ -11,6 +11,7 @@ import questionary
 
 from dailybot_cli.api_client import (
     AUTH_BACKEND_UNAVAILABLE_CODE,
+    PLAN_UPGRADE_REQUIRED_CODE,
     APIError,
     DailyBotClient,
     TransportError,
@@ -699,12 +700,18 @@ def _uuid_list(uuids: list[Any]) -> str:
     return f"{shown}{more}"
 
 
+def with_upgrade_url(message: str, extra: dict[str, Any]) -> str:
+    """Append the server's ``upgrade_url`` (when it sent one) to a paywall message."""
+    upgrade_url: Any = extra.get("upgrade_url")
+    if isinstance(upgrade_url, str) and upgrade_url.strip():
+        return f"{message} Upgrade at: {upgrade_url.strip()}"
+    return message
+
+
 def _augment_code_message(base: str, code: str, extra: dict[str, Any]) -> str:
     """Enrich a code's base message with machine-readable `extra` context."""
     if code == "plan_upgrade_required":
-        upgrade_url: Any = extra.get("upgrade_url")
-        if upgrade_url:
-            return f"{base} Upgrade at: {upgrade_url}"
+        return with_upgrade_url(base, extra)
     elif code == "insufficient_role":
         required: Any = extra.get("required_role")
         current: Any = extra.get("current_role")
@@ -1247,7 +1254,7 @@ def exit_for_api_error(
 # The cached tier is re-read from `/v1/organization/` at most this often per org, and
 # only on a cached-free hit or a paywall code (L37) — never for a paid/unknown tier.
 TIER_REFRESH_MIN_INTERVAL_SECS: float = 600.0
-PAYWALL_CODE: str = "plan_upgrade_required"
+PAYWALL_CODE: str = PLAN_UPGRADE_REQUIRED_CODE
 
 
 def remember_effective_tier(organization: dict[str, Any], org_uuid: str | None) -> str | None:
@@ -1292,6 +1299,11 @@ def _signed_in_org_uuid() -> str | None:
     creds: dict[str, Any] | None = load_credentials()
     value: Any = creds.get("organization_uuid") if creds else None
     return value if isinstance(value, str) and value else None
+
+
+def refresh_signed_in_org_tier() -> str | None:
+    """Re-read the signed-in organization's tier (throttled); ``None`` when unknown."""
+    return refresh_cached_tier(_signed_in_org_uuid())
 
 
 def enforce_plan_access(action: str, *, json_mode: bool = False) -> None:

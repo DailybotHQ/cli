@@ -2377,3 +2377,152 @@ def test_device_refresh_tokens_never_reach_the_error_text(device_client: DailyBo
         device_client.refresh_token_pair("dbc_rt_secret-value")
     assert "dbc_rt_secret-value" not in str(caught.value)
     assert "dbc_rt_secret-value" not in caught.value.detail
+
+
+class TestCodedRefusalSurvivesAltRetry:
+    """A coded 403 accepted the credential: a later credential rejection must not hide it."""
+
+    @staticmethod
+    def _response(status: int, body: dict[str, Any]) -> MagicMock:
+        response: MagicMock = MagicMock(spec=httpx.Response)
+        response.status_code = status
+        response.json.return_value = body
+        response.headers = {}
+        response.text = ""
+        return response
+
+    def test_paywall_then_401_keeps_the_paywall(self) -> None:
+        client = DailyBotClient(api_url="http://test.com", token="free-tok", api_key="stale-key")
+        paywall: MagicMock = self._response(
+            403, {"detail": "Paid plan required.", "code": "plan_upgrade_required"}
+        )
+        rejected: MagicMock = self._response(401, {"detail": "Invalid API key"})
+
+        with (
+            patch("dailybot_cli.api_client.httpx.get", side_effect=[paywall, rejected]) as mock_get,
+            pytest.raises(APIError) as exc_info,
+        ):
+            client.auth_status()
+
+        assert mock_get.call_count == 2
+        assert exc_info.value.status_code == 403
+        assert exc_info.value.code == "plan_upgrade_required"
+        # The kept answer belongs to the first credential, not the alternate.
+        assert exc_info.value.credential == "bearer"
+        assert client._agent_auth_mode == "bearer"
+
+    def test_paywall_then_bare_403_keeps_the_paywall(self) -> None:
+        client = DailyBotClient(api_url="http://test.com", token="free-tok", api_key="stale-key")
+        paywall: MagicMock = self._response(
+            403, {"detail": "Paid plan required.", "code": "plan_upgrade_required"}
+        )
+        bare: MagicMock = self._response(403, {"detail": "Forbidden"})
+
+        with (
+            patch("dailybot_cli.api_client.httpx.get", side_effect=[paywall, bare]),
+            pytest.raises(APIError) as exc_info,
+        ):
+            client.auth_status()
+
+        assert exc_info.value.code == "plan_upgrade_required"
+
+    def test_paywall_then_coded_credential_rejection_keeps_the_paywall(self) -> None:
+        client = DailyBotClient(api_url="http://test.com", token="free-tok", api_key="deleted-key")
+        paywall: MagicMock = self._response(
+            403, {"detail": "Paid plan required.", "code": "plan_upgrade_required"}
+        )
+        deleted: MagicMock = self._response(
+            403, {"detail": "Invalid credentials.", "code": "invalid_credentials"}
+        )
+
+        with (
+            patch("dailybot_cli.api_client.httpx.get", side_effect=[paywall, deleted]),
+            pytest.raises(APIError) as exc_info,
+        ):
+            client.auth_status()
+
+        assert exc_info.value.code == "plan_upgrade_required"
+        assert exc_info.value.credential == "bearer"
+
+    def test_role_refusal_then_401_keeps_the_role_refusal(self) -> None:
+        """Every authorization refusal is an accepted credential, not just the paywall."""
+        client = DailyBotClient(api_url="http://test.com", token="member-tok", api_key="stale-key")
+        refused: MagicMock = self._response(
+            403, {"detail": "Admins only.", "code": "insufficient_role"}
+        )
+        rejected: MagicMock = self._response(401, {"detail": "Invalid API key"})
+
+        with (
+            patch("dailybot_cli.api_client.httpx.get", side_effect=[refused, rejected]),
+            pytest.raises(APIError) as exc_info,
+        ):
+            client.auth_status()
+
+        assert exc_info.value.code == "insufficient_role"
+        assert exc_info.value.credential == "bearer"
+
+    def test_credential_rejection_first_keeps_the_retry_answer(self) -> None:
+        """Only an accepted-credential refusal is kept; a rejected first credential is not."""
+        client = DailyBotClient(api_url="http://test.com", token="dead-tok", api_key="bad-key")
+        deleted: MagicMock = self._response(
+            403, {"detail": "Invalid credentials.", "code": "invalid_credentials"}
+        )
+        rejected: MagicMock = self._response(401, {"detail": "Invalid API key"})
+
+        with (
+            patch("dailybot_cli.api_client.httpx.get", side_effect=[deleted, rejected]),
+            pytest.raises(APIError) as exc_info,
+        ):
+            client.auth_status()
+
+        assert exc_info.value.status_code == 401
+
+    def test_coded_403_then_success_still_falls_back(self) -> None:
+        client = DailyBotClient(api_url="http://test.com", token="free-tok", api_key="paid-key")
+        paywall: MagicMock = self._response(
+            403, {"detail": "Paid plan required.", "code": "plan_upgrade_required"}
+        )
+        ok: MagicMock = self._response(200, {"user": {"email": "me@example.com"}})
+
+        with patch("dailybot_cli.api_client.httpx.get", side_effect=[paywall, ok]):
+            result: dict[str, Any] = client.auth_status()
+
+        assert result == {"user": {"email": "me@example.com"}}
+
+    def test_bare_403_then_401_keeps_the_last_answer(self) -> None:
+        """Unchanged: without a code the first 403 says nothing more than the retry."""
+        client = DailyBotClient(api_url="http://test.com", token="bad-tok", api_key="bad-key")
+        bare: MagicMock = self._response(403, {"detail": "Forbidden"})
+        rejected: MagicMock = self._response(401, {"detail": "Invalid API key"})
+
+        with (
+            patch("dailybot_cli.api_client.httpx.get", side_effect=[bare, rejected]),
+            pytest.raises(APIError) as exc_info,
+        ):
+            client.auth_status()
+
+        assert exc_info.value.status_code == 401
+
+
+class TestCodedRefusalSurvivesAgentAltRetry:
+    """Same rule on the agent path (`_agent_request`), credential included."""
+
+    def test_agent_paywall_then_401_keeps_the_paywall_and_its_credential(self) -> None:
+        client = DailyBotClient(api_url="http://test.com", token="free-tok", api_key="stale-key")
+        paywall: MagicMock = MagicMock(spec=httpx.Response)
+        paywall.status_code = 403
+        paywall.json.return_value = {"detail": "Paid plan.", "code": "plan_upgrade_required"}
+        paywall.headers = {}
+        rejected: MagicMock = MagicMock(spec=httpx.Response)
+        rejected.status_code = 401
+        rejected.json.return_value = {"detail": "Invalid API key"}
+        rejected.headers = {}
+
+        with (
+            patch("dailybot_cli.api_client.httpx.request", side_effect=[paywall, rejected]),
+            pytest.raises(APIError) as exc_info,
+        ):
+            client.submit_agent_report(agent_name="Test", content="Hi")
+
+        assert exc_info.value.code == "plan_upgrade_required"
+        assert exc_info.value.credential == "bearer"

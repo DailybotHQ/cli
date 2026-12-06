@@ -1,11 +1,23 @@
 """Status command for Dailybot CLI."""
 
 import json as json_mod
-from typing import Any
+from typing import Any, NoReturn
 
 import click
 
-from dailybot_cli.api_client import APIError, DailyBotClient
+from dailybot_cli.api_client import (
+    ACCEPTED_CREDENTIAL_REFUSAL_CODES,
+    HTTP_FORBIDDEN,
+    APIError,
+    DailyBotClient,
+)
+from dailybot_cli.commands.public_api_helpers import (
+    EXIT_PERMISSION_DENIED,
+    PAYWALL_CODE,
+    exit_for_api_error,
+    refresh_signed_in_org_tier,
+    with_upgrade_url,
+)
 from dailybot_cli.config import get_agent_auth, get_api_key, get_token
 from dailybot_cli.display import (
     console,
@@ -15,6 +27,24 @@ from dailybot_cli.display import (
     print_pending_checkins,
     print_success,
 )
+
+HTTP_PAYMENT_REQUIRED: int = 402
+_PAYWALL_STATUSES: tuple[int, ...] = (HTTP_PAYMENT_REQUIRED, HTTP_FORBIDDEN)
+
+AUTH_CHECK_PAYWALL_MESSAGE: str = (
+    "Your credentials are valid, but `status --auth` needs a paid Dailybot plan. "
+    "Run `dailybot me` to see who you are signed in as."
+)
+
+
+def _exit_for_paywall(error: APIError) -> NoReturn:
+    """The plan refused the check: the credential is valid. Keep the server's upgrade link.
+
+    Re-reads the effective tier like the shared paywall path, so the cache matches.
+    """
+    refresh_signed_in_org_tier()
+    print_error(with_upgrade_url(AUTH_CHECK_PAYWALL_MESSAGE, getattr(error, "extra", {}) or {}))
+    raise SystemExit(EXIT_PERMISSION_DENIED)
 
 
 def _check_auth() -> None:
@@ -39,6 +69,14 @@ def _check_auth() -> None:
         with console.status("Checking authentication..."):
             data: dict[str, Any] = client.auth_status()
     except APIError as e:
+        if e.status_code in _PAYWALL_STATUSES and e.code == PAYWALL_CODE:
+            # The plan refused the check: the credential authenticated.
+            _exit_for_paywall(e)
+        if e.status_code == HTTP_FORBIDDEN and e.code in ACCEPTED_CREDENTIAL_REFUSAL_CODES:
+            # Another plan or role gate (the same set the client keeps over a rejected
+            # retry): the credential authenticated; the shared message explains it.
+            exit_for_api_error(e, False)
+        # Every other 401/403 (bare, or coded like `invalid_credentials`) rejects it.
         if e.status_code in (401, 403):
             if token and api_key:
                 print_error(
