@@ -18,7 +18,7 @@ Slash commands. Invoked as `/<name>` (Claude Code) or `#<name>` (Codex/Cursor/Ge
 
 ### Dailybot agent skill pack (vendored from [`DailybotHQ/agent-skill`](https://github.com/DailybotHQ/agent-skill))
 
-The full pack lives under [`.agents/skills/dailybot/`](../skills/dailybot/) (router + seventeen sub-skills; vendored at **v3.23.21**). Every sub-skill requires `dailybot-cli >= 3.9.0` — the pack baseline; `dailybot-tasks` (Dailybot Plan) is the one that needs more (`>= 3.25.0`). The router auto-routes by intent — read [`skills/dailybot/SKILL.md`](../skills/dailybot/SKILL.md) and let it pick the right sub-skill. Direct sub-skill entry points:
+The full pack lives under [`.agents/skills/dailybot/`](../skills/dailybot/) (router + eighteen sub-skills; vendored at **v3.25.2**). Every sub-skill requires `dailybot-cli >= 3.9.0` — the pack baseline; `dailybot-tasks` (Dailybot Plan) is the one that needs more (`>= 3.25.0`). The router auto-routes by intent — read [`skills/dailybot/SKILL.md`](../skills/dailybot/SKILL.md) and let it pick the right sub-skill. Direct sub-skill entry points:
 
 | Slug | Procedure | Use when |
 |------|-----------|----------|
@@ -39,10 +39,11 @@ The full pack lives under [`.agents/skills/dailybot/`](../skills/dailybot/) (rou
 | `dailybot-featured` | [`skills/dailybot/featured/SKILL.md`](../skills/dailybot/featured/SKILL.md) | Private per-user Featured stars on forms, automations, and check-ins (not org Labels; `dailybot-cli >= 3.9.0`) |
 | `dailybot-tasks` | [`skills/dailybot/tasks/SKILL.md`](../skills/dailybot/tasks/SKILL.md) | Managing Dailybot Plan — boards, backlog, sprint/kanban columns, projects, goals, milestones, project updates, notifications, routes, scheduled reports and the personal briefing (`dailybot plan tasks` for the workspace, `dailybot plan task` for one task, plus `plan board`/`plan project`/`plan goal`); open-org structure for any non-guest member. Needs `dailybot-cli >= 3.25.0` |
 | `dailybot-env` | [`skills/dailybot/env/SKILL.md`](../skills/dailybot/env/SKILL.md) | Managing per-repo API keys in `.dailybot/env.json` (`env add/use/show/list/remove/off/on`, optional `kind: live\|testing`) — switch orgs per repo; `env off` keeps production login for reports |
+| `dailybot-messenger` | [`skills/dailybot/messenger/SKILL.md`](../skills/dailybot/messenger/SKILL.md) | Messaging the developer (or one named teammate) as the agent through Dailybot — one confirmed question, one-tap options, `--wait` for the answer, or polling / a signed webhook; one-time `dailybot agent connect`; `dailybot-cli >= 3.31.0` |
 
 ### Deep Work Plan skill pack (vendored from [`DailybotHQ/deepworkplan-skill`](https://github.com/DailybotHQ/deepworkplan-skill))
 
-The full pack lives under [`.agents/skills/deepworkplan/`](../skills/deepworkplan/) (router + 9 sub-skills + addons). Vendored at **v8.0.6** (DWP standard **8.0.0**; installed with the tree-URL form, all 188 files verified against the release `SHA256SUMS`, digest `1f807e4c…`). The router auto-routes by intent — read [`skills/deepworkplan/SKILL.md`](../skills/deepworkplan/SKILL.md) and let it pick the right sub-skill. Each sub-skill is independently invocable, and each has a short `dwp-*` alias in [`.agents/commands/`](../commands/) for ergonomic typing.
+The full pack lives under [`.agents/skills/deepworkplan/`](../skills/deepworkplan/) (router + 9 sub-skills + addons). Vendored at **v8.1.1** (DWP standard **8.0.0**; installed with the tree-URL form, all 194 files verified against the release `SHA256SUMS`, digest `2456a642…`). The router auto-routes by intent — read [`skills/deepworkplan/SKILL.md`](../skills/deepworkplan/SKILL.md) and let it pick the right sub-skill. Each sub-skill is independently invocable, and each has a short `dwp-*` alias in [`.agents/commands/`](../commands/) for ergonomic typing.
 
 | Slug | Procedure | Use when |
 |------|-----------|----------|
@@ -62,7 +63,7 @@ The full pack lives under [`.agents/skills/deepworkplan/`](../skills/deepworkpla
 
 ### AI Diff Reviewer (vendored from [`DailybotHQ/ai-diff-reviewer`](https://github.com/DailybotHQ/ai-diff-reviewer))
 
-Vendored at **v3.4.0** under [`.agents/skills/ai-diff-reviewer/`](../skills/ai-diff-reviewer/). Flow B is enabled: local Security Review augmentation + CI gate via [`.github/workflows/pr-review.yml`](../../.github/workflows/pr-review.yml) (trigger label **`Ready`**; secret `XAI_API_KEY`; provider **`grok`** / `grok-4.5`; extension [`.review/extension.md`](../../.review/extension.md)).
+Vendored at **v3.4.1** under [`.agents/skills/ai-diff-reviewer/`](../skills/ai-diff-reviewer/). Flow B is enabled: local Security Review augmentation + CI gate via [`.github/workflows/pr-review.yml`](../../.github/workflows/pr-review.yml) (trigger label **`Ready`**; secret `XAI_API_KEY`; provider **`grok`** / `grok-4.5`; extension [`.review/extension.md`](../../.review/extension.md)).
 
 | Slug | Procedure | Use when |
 |------|-----------|----------|
