@@ -5,7 +5,7 @@ from typing import Any, NoReturn
 
 import click
 
-from dailybot_cli.api_client import APIError, DailyBotClient
+from dailybot_cli.api_client import HTTP_FORBIDDEN, APIError, DailyBotClient
 from dailybot_cli.commands.public_api_helpers import (
     EXIT_PERMISSION_DENIED,
     PAYWALL_CODE,
@@ -22,7 +22,6 @@ from dailybot_cli.display import (
 )
 
 HTTP_PAYMENT_REQUIRED: int = 402
-HTTP_FORBIDDEN: int = 403
 _PAYWALL_STATUSES: tuple[int, ...] = (HTTP_PAYMENT_REQUIRED, HTTP_FORBIDDEN)
 
 AUTH_CHECK_PAYWALL_MESSAGE: str = (

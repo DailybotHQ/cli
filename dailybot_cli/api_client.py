@@ -138,6 +138,10 @@ def _keep_coded_refusal(first: httpx.Response, final: httpx.Response) -> httpx.R
     (bare, or a credential rejection like ``invalid_credentials``), that answer says
     nothing about the call: surfacing it would tell a signed-in person their session
     expired. A retry that succeeds, or answers anything else, still wins.
+
+    Only a 403 qualifies as the kept answer because only 401/403 are retried
+    (``_AUTH_RETRY_STATUS_CODES``). A 402 paywall is never retried, so it never
+    reaches here; if 402 is ever added to the retry set, add it here too.
     """
     if (
         first.status_code != HTTP_FORBIDDEN
