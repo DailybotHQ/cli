@@ -9,6 +9,15 @@ Do not edit it by hand — your edits will be overwritten on the next release.
 
 <!-- version list -->
 
+## v3.31.2 (2026-12-06)
+
+### Chores
+
+- Adopt the DWP ecosystem release wave (DeepWorkPlan 8.1.4, devcontainer-kit 1.5.0, latest addons)
+  ([#165](https://github.com/DailybotHQ/cli/pull/165),
+  [`fd5b409`](https://github.com/DailybotHQ/cli/commit/fd5b4091cfece554e4c2d63a81e15c3484558bfb))
+
+
 ## v3.31.1 (2026-12-03)
 
 ### Continuous Integration
