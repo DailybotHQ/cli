@@ -62,6 +62,7 @@ Dailybot is retiring the email-code sign-in in favour of the browser sign-in. Wh
 
 - Check spam.
 - Check the email is correct (`dailybot login` shows it back to you on success of step 1).
+- Step 1 answers the same "code is on its way" sentence whether or not the address has a Dailybot account, so that message does not confirm the account exists. Check the address you sign in with on the web.
 - The mail server may be slow on first delivery. Wait 30–60s, retry.
 - If you re-ran `request_code` (e.g., re-ran `dailybot login --email=...` instead of proceeding to step 2), the previous OTP was invalidated. Use the latest code.
 
