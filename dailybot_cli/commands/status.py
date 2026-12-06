@@ -10,7 +10,6 @@ from dailybot_cli.commands.public_api_helpers import (
     EXIT_PERMISSION_DENIED,
     PAYWALL_CODE,
     _signed_in_org_uuid,
-    exit_for_api_error,
     refresh_cached_tier,
 )
 from dailybot_cli.config import get_agent_auth, get_api_key, get_token
@@ -25,7 +24,7 @@ from dailybot_cli.display import (
 
 HTTP_PAYMENT_REQUIRED: int = 402
 HTTP_FORBIDDEN: int = 403
-_CODED_REFUSAL_STATUSES: tuple[int, ...] = (HTTP_PAYMENT_REQUIRED, HTTP_FORBIDDEN)
+_PAYWALL_STATUSES: tuple[int, ...] = (HTTP_PAYMENT_REQUIRED, HTTP_FORBIDDEN)
 
 AUTH_CHECK_PAYWALL_MESSAGE: str = (
     "Your credentials are valid, but `status --auth` needs a paid Dailybot plan. "
@@ -69,12 +68,10 @@ def _check_auth() -> None:
         with console.status("Checking authentication..."):
             data: dict[str, Any] = client.auth_status()
     except APIError as e:
-        if e.status_code in _CODED_REFUSAL_STATUSES and e.code:
-            # Only a 401 rejects the credential. A coded 402/403 (e.g.
-            # `plan_upgrade_required`) accepted it and refused the call.
-            if e.code == PAYWALL_CODE:
-                _exit_for_paywall(e)
-            exit_for_api_error(e, False)
+        if e.status_code in _PAYWALL_STATUSES and e.code == PAYWALL_CODE:
+            # The plan refused the check: the credential authenticated. Every other
+            # 401/403 (bare, or coded like `invalid_credentials`) rejects it.
+            _exit_for_paywall(e)
         if e.status_code in (401, 403):
             if token and api_key:
                 print_error(

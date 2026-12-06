@@ -1277,6 +1277,30 @@ class TestStatusCommand:
     @patch("dailybot_cli.commands.status.get_api_key")
     @patch("dailybot_cli.commands.status.get_token")
     @patch("dailybot_cli.commands.status.DailyBotClient")
+    def test_status_auth_coded_credential_rejection_stays_rejected(
+        self,
+        mock_client_cls: MagicMock,
+        mock_get_token: MagicMock,
+        mock_get_api_key: MagicMock,
+        runner: CliRunner,
+    ) -> None:
+        """A 403 `invalid_credentials` (deleted key) is a rejected credential, exit 1."""
+        from dailybot_cli.api_client import APIError
+
+        mock_get_token.return_value = None
+        mock_get_api_key.return_value = "deleted-key"
+        mock_client: MagicMock = mock_client_cls.return_value
+        mock_client.auth_status.side_effect = APIError(
+            403, "Invalid credentials.", code="invalid_credentials"
+        )
+
+        result = runner.invoke(cli, ["status", "--auth"])
+        assert result.exit_code == 1
+        assert "API key is invalid or unauthorized." in result.output
+
+    @patch("dailybot_cli.commands.status.get_api_key")
+    @patch("dailybot_cli.commands.status.get_token")
+    @patch("dailybot_cli.commands.status.DailyBotClient")
     def test_status_auth_bare_403_keeps_credential_message(
         self,
         mock_client_cls: MagicMock,

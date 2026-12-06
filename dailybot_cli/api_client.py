@@ -117,6 +117,12 @@ AUTH_BACKEND_DEFAULT_RETRY_AFTER_SECS: float = 2.0
 _ACTOR_REQUIRED_CODE: str = "actor_required"
 
 
+# 403 codes that mean "the credential authenticated, the call is not allowed". Every
+# other 401/403 — bare, or coded like `invalid_credentials` — rejects the credential.
+PLAN_UPGRADE_REQUIRED_CODE: str = "plan_upgrade_required"
+ACCEPTED_CREDENTIAL_REFUSAL_CODES: frozenset[str] = frozenset({PLAN_UPGRADE_REQUIRED_CODE})
+
+
 def _refusal_code(response: httpx.Response) -> str | None:
     """The machine-readable ``code`` of a refusal body, if it carries one."""
     code: Any = _json_field(response, "code")
@@ -124,18 +130,23 @@ def _refusal_code(response: httpx.Response) -> str | None:
 
 
 def _keep_coded_refusal(first: httpx.Response, final: httpx.Response) -> httpx.Response:
-    """Keep a coded 403 when the alternate credential's answer only rejects that credential.
+    """Keep an accepted-credential refusal when the alternate credential is only rejected.
 
-    A 403 that carries a ``code`` (``plan_upgrade_required``, a role refusal, ...)
-    accepted the first credential and refused the call. When the retry with the other
-    credential then answers a 401 or an uncoded 403, that says nothing about the call:
-    surfacing it would tell a signed-in person their session expired. A retry that
-    succeeds, or that answers anything else, still wins.
+    Only the codes in :data:`ACCEPTED_CREDENTIAL_REFUSAL_CODES` (``plan_upgrade_required``)
+    mean the first credential authenticated and the call was refused. When the retry
+    with the other credential then answers a 401 or a 403 that is not such a refusal
+    (bare, or a credential rejection like ``invalid_credentials``), that answer says
+    nothing about the call: surfacing it would tell a signed-in person their session
+    expired. A retry that succeeds, or answers anything else, still wins.
     """
-    if first.status_code != HTTP_FORBIDDEN or _refusal_code(first) is None:
+    if (
+        first.status_code != HTTP_FORBIDDEN
+        or _refusal_code(first) not in ACCEPTED_CREDENTIAL_REFUSAL_CODES
+    ):
         return final
     if final.status_code == HTTP_UNAUTHORIZED or (
-        final.status_code == HTTP_FORBIDDEN and _refusal_code(final) is None
+        final.status_code == HTTP_FORBIDDEN
+        and _refusal_code(final) not in ACCEPTED_CREDENTIAL_REFUSAL_CODES
     ):
         return first
     return final
