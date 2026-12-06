@@ -6,6 +6,7 @@ from typing import Any
 import click
 
 from dailybot_cli.api_client import APIError, DailyBotClient
+from dailybot_cli.commands.public_api_helpers import PAYWALL_CODE, exit_for_api_error
 from dailybot_cli.config import get_agent_auth, get_api_key, get_token
 from dailybot_cli.display import (
     console,
@@ -15,6 +16,13 @@ from dailybot_cli.display import (
     print_pending_checkins,
     print_success,
 )
+
+_AUTH_CHECK_CODE_MESSAGES: dict[str, str] = {
+    PAYWALL_CODE: (
+        "Your credentials are valid, but `status --auth` needs a paid Dailybot plan. "
+        "Run `dailybot me` to see who you are signed in as."
+    ),
+}
 
 
 def _check_auth() -> None:
@@ -39,6 +47,10 @@ def _check_auth() -> None:
         with console.status("Checking authentication..."):
             data: dict[str, Any] = client.auth_status()
     except APIError as e:
+        if e.status_code == 403 and e.code:
+            # A coded 403 (e.g. `plan_upgrade_required`) accepted the credential and
+            # refused the call: it is not an expired session.
+            exit_for_api_error(e, False, code_overrides=_AUTH_CHECK_CODE_MESSAGES)
         if e.status_code in (401, 403):
             if token and api_key:
                 print_error(

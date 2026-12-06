@@ -267,10 +267,14 @@ download fails, and an unwritable path is a clear error rather than a crash.
 
 The login flow is two HTTP calls:
 
-1. `request_code(email)` → API generates and emails an OTP, returns the org list (if multi-org).
-2. `verify_code(email, code, organization_id?)` → consumes the OTP and returns a Bearer token.
+1. `request_code(email)` → API generates and emails an OTP. Any organization list in the answer is informational; the CLI never chooses the organization from it.
+2. `verify_code(email, code, organization_uuid?)` → consumes the OTP and returns a Bearer token. On a multi-org account without an organization it answers `requires_organization_selection` with the list, and the CLI sends the **same** code once more with the chosen `organization_uuid` (interactive picker or `--org`).
 
-Critical invariant: **calling `request_code` again invalidates any pending OTP for that email.** This is why non-interactive multi-org login caches the org list to disk during step 1 (`org_cache.json`) — step 2 reads the cache to resolve UUID → integer ID without re-issuing `request_code`. Breaking this would silently invalidate users' codes.
+The server always applies this hardened email-code sign-in; it is no longer behind a switch. CLI 3.29.6 is the minimum that finishes a non-interactive multi-org sign-in (`--email --code --org`); older CLIs relied on request-code's list.
+
+Critical invariant: **calling `request_code` again invalidates any pending OTP for that email.** This is why step 2 never re-issues `request_code`: the optional `org_cache.json` (10-minute life) only supplies the integer `organization_id` for servers that still read it. Breaking this would silently invalidate users' codes.
+
+The CLI's session never touches cookies. It sends the login token or the device-flow access token as a Bearer header, and only to the API host that issued it. The web app's cookie session and the refresh cookie that chat-platform sign-ins receive are separate transports the CLI does not use or store.
 
 The `org_cache.json` is cleared after a successful verify.
 

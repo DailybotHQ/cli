@@ -1213,6 +1213,57 @@ class TestStatusCommand:
         assert result.exit_code == 1
         assert "Both credentials were rejected" in result.output
 
+    @patch("dailybot_cli.commands.public_api_helpers.refresh_cached_tier")
+    @patch("dailybot_cli.commands.status.get_api_key")
+    @patch("dailybot_cli.commands.status.get_token")
+    @patch("dailybot_cli.commands.status.DailyBotClient")
+    def test_status_auth_paywall_is_not_an_expired_session(
+        self,
+        mock_client_cls: MagicMock,
+        mock_get_token: MagicMock,
+        mock_get_api_key: MagicMock,
+        _mock_refresh: MagicMock,
+        runner: CliRunner,
+    ) -> None:
+        """A 403 ``plan_upgrade_required`` means the credential was accepted and
+        the plan refused the call: never tell a fresh login it is expired."""
+        from dailybot_cli.api_client import APIError
+
+        mock_get_token.return_value = "fresh-tok"
+        mock_get_api_key.return_value = None
+        mock_client: MagicMock = mock_client_cls.return_value
+        mock_client.auth_status.side_effect = APIError(
+            403, "This endpoint requires a paid Dailybot plan.", code="plan_upgrade_required"
+        )
+
+        result = runner.invoke(cli, ["status", "--auth"])
+        assert result.exit_code == 4
+        assert "invalid or expired" not in result.output
+        assert "credentials are valid" in result.output
+        assert "dailybot me" in result.output
+
+    @patch("dailybot_cli.commands.status.get_api_key")
+    @patch("dailybot_cli.commands.status.get_token")
+    @patch("dailybot_cli.commands.status.DailyBotClient")
+    def test_status_auth_bare_403_keeps_credential_message(
+        self,
+        mock_client_cls: MagicMock,
+        mock_get_token: MagicMock,
+        mock_get_api_key: MagicMock,
+        runner: CliRunner,
+    ) -> None:
+        """A 403 without a machine-readable code still reads as a rejected login."""
+        from dailybot_cli.api_client import APIError
+
+        mock_get_token.return_value = "tok"
+        mock_get_api_key.return_value = None
+        mock_client: MagicMock = mock_client_cls.return_value
+        mock_client.auth_status.side_effect = APIError(403, "Forbidden")
+
+        result = runner.invoke(cli, ["status", "--auth"])
+        assert result.exit_code == 1
+        assert "invalid or expired" in result.output
+
     @patch("dailybot_cli.commands.status.get_api_key")
     @patch("dailybot_cli.commands.status.get_token")
     def test_status_auth_no_credentials(
