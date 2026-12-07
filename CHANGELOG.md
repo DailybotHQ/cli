@@ -9,6 +9,15 @@ Do not edit it by hand — your edits will be overwritten on the next release.
 
 <!-- version list -->
 
+## v3.31.5 (2026-12-07)
+
+### Chores
+
+- Re-vendor the ecosystem at its latest releases (DeepWorkPlan 8.1.5, devcontainer-kit 1.5.1, latest
+  addons) ([#168](https://github.com/DailybotHQ/cli/pull/168),
+  [`c7ac2db`](https://github.com/DailybotHQ/cli/commit/c7ac2db69a14e1ce60248c1adf104c0f601bf27b))
+
+
 ## v3.31.4 (2026-12-07)
 
 ### Bug Fixes
