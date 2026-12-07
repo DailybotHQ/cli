@@ -9,6 +9,25 @@ Do not edit it by hand — your edits will be overwritten on the next release.
 
 <!-- version list -->
 
+## v3.31.4 (2026-12-07)
+
+### Bug Fixes
+
+- **auth**: Scope and guest gates are accepted credentials; agent configure shares the set
+  ([#167](https://github.com/DailybotHQ/cli/pull/167),
+  [`0d4d5e4`](https://github.com/DailybotHQ/cli/commit/0d4d5e42098aab9e53b296a05222093f7dcdc52e))
+
+- **status**: Accepted gates use the door-agnostic message; guests hear about role, not Labels
+  ([#167](https://github.com/DailybotHQ/cli/pull/167),
+  [`0d4d5e4`](https://github.com/DailybotHQ/cli/commit/0d4d5e42098aab9e53b296a05222093f7dcdc52e))
+
+### Testing
+
+- **auth**: Lock configure and the client to one accepted-credential set
+  ([#167](https://github.com/DailybotHQ/cli/pull/167),
+  [`0d4d5e4`](https://github.com/DailybotHQ/cli/commit/0d4d5e42098aab9e53b296a05222093f7dcdc52e))
+
+
 ## v3.31.3 (2026-12-06)
 
 ### Bug Fixes
