@@ -9,6 +9,20 @@ Do not edit it by hand — your edits will be overwritten on the next release.
 
 <!-- version list -->
 
+## v3.31.6 (2026-12-07)
+
+### Bug Fixes
+
+- **review**: Name the 3.4.4 reviewer pin, the eighteen Dailybot capabilities and the current
+  container pins ([#169](https://github.com/DailybotHQ/cli/pull/169),
+  [`8cc930d`](https://github.com/DailybotHQ/cli/commit/8cc930daa0ed4239fab1c85e75765715e3b9990f))
+
+### Chores
+
+- Move to the DeepWorkPlan 8.1.5 ecosystem ([#169](https://github.com/DailybotHQ/cli/pull/169),
+  [`8cc930d`](https://github.com/DailybotHQ/cli/commit/8cc930daa0ed4239fab1c85e75765715e3b9990f))
+
+
 ## v3.31.5 (2026-12-07)
 
 ### Chores
