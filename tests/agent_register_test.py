@@ -457,13 +457,15 @@ class TestAgentKeyScope:
 
 
 class TestConfigureAcceptsAScopedKey:
-    def test_plan_upgrade_required_means_the_key_is_valid(
-        self, runner: CliRunner, tmp_path: Any, monkeypatch: pytest.MonkeyPatch
+    @pytest.mark.parametrize(
+        "code", ["plan_upgrade_required", "insufficient_scope", "guest_not_allowed"]
+    )
+    def test_an_accepted_credential_refusal_means_the_key_is_valid(
+        self, runner: CliRunner, code: str
     ) -> None:
+        """Configure and the client share one definition of an accepted credential."""
         client: MagicMock = MagicMock(spec=DailyBotClient)
-        client.get_agent_health.side_effect = APIError(
-            403, "Upgrade required.", code="plan_upgrade_required"
-        )
+        client.get_agent_health.side_effect = APIError(403, "Refused.", code=code)
         with (
             patch("dailybot_cli.commands.agent.DailyBotClient", return_value=client),
             patch("dailybot_cli.commands.agent.save_agent_profile") as save,

@@ -117,8 +117,8 @@ AUTH_BACKEND_DEFAULT_RETRY_AFTER_SECS: float = 2.0
 _ACTOR_REQUIRED_CODE: str = "actor_required"
 
 
-# 403 codes that mean "the credential authenticated, the call is not allowed" (plan
-# and role gates). Every other 401/403 — bare, or coded like `invalid_credentials` —
+# 403 codes that mean "the credential authenticated, the call is not allowed" (plan,
+# role and scope gates). Every other 401/403 — bare, or coded like `invalid_credentials` —
 # rejects the credential.
 PLAN_UPGRADE_REQUIRED_CODE: str = "plan_upgrade_required"
 ACCEPTED_CREDENTIAL_REFUSAL_CODES: frozenset[str] = frozenset(
@@ -129,6 +129,8 @@ ACCEPTED_CREDENTIAL_REFUSAL_CODES: frozenset[str] = frozenset(
         "insufficient_role",
         "member_in_scope_required",
         "org_admin_required",
+        "insufficient_scope",
+        "guest_not_allowed",
     }
 )
 
@@ -142,8 +144,8 @@ def _refusal_code(response: httpx.Response) -> str | None:
 def _keep_coded_refusal(first: httpx.Response, final: httpx.Response) -> httpx.Response:
     """Keep an accepted-credential refusal when the alternate credential is only rejected.
 
-    Only the codes in :data:`ACCEPTED_CREDENTIAL_REFUSAL_CODES` (``plan_upgrade_required``)
-    mean the first credential authenticated and the call was refused. When the retry
+    Only the codes in :data:`ACCEPTED_CREDENTIAL_REFUSAL_CODES` (plan, role and scope
+    gates) mean the first credential authenticated and the call was refused. When the retry
     with the other credential then answers a 401 or a 403 that is not such a refusal
     (bare, or a credential rejection like ``invalid_credentials``), that answer says
     nothing about the call: surfacing it would tell a signed-in person their session
