@@ -1,8 +1,8 @@
 """`install.sh` on Linux: uv/pipx beat the self-extracting binary when present.
 
-The script runs against a sandboxed PATH: real coreutils, the running Python,
-and recording fakes for `uname`, `curl`, `uv`, `pipx` and `dailybot`. Nothing
-touches the network or the host's tool installs.
+The script runs against a sandboxed PATH: real coreutils plus recording fakes
+for `uname`, `curl`, `python3`, `uv`, `pipx` and `dailybot`. Every install step
+is a fake, so nothing touches the network or the host's tool installs.
 """
 
 import hashlib
@@ -42,7 +42,9 @@ def _write_fake(bin_dir: Path, name: str, body: str) -> None:
     path.chmod(0o755)
 
 
-def _sandbox(tmp_path: Path, *, with_tools: tuple[str, ...]) -> tuple[Path, Path]:
+def _sandbox(
+    tmp_path: Path, *, with_tools: tuple[str, ...], binary_installed: bool = False
+) -> tuple[Path, Path]:
     """Build a PATH holding only the needed real tools plus recording fakes."""
     bin_dir: Path = tmp_path / "bin"
     bin_dir.mkdir()
@@ -52,11 +54,27 @@ def _sandbox(tmp_path: Path, *, with_tools: tuple[str, ...]) -> tuple[Path, Path
         real: str | None = shutil.which(tool)
         assert real is not None, f"{tool} is required to run this test"
         (bin_dir / tool).symlink_to(real)
-    (bin_dir / "python3").symlink_to(sys.executable)
+    # Passes the installer's version probe, is not a virtualenv, and records
+    # every other call (pip installs) instead of running it.
+    _write_fake(
+        bin_dir,
+        "python3",
+        'case "$*" in\n'
+        "  *version_info*) echo yes ;;\n"
+        "  *real_prefix*) exit 1 ;;\n"
+        "  --version) echo Python 3.12.0 ;;\n"
+        f'  *) echo "python3 $*" >> "{log}" ;;\n'
+        "esac",
+    )
     _write_fake(bin_dir, "uname", 'if [ "$1" = "-m" ]; then echo x86_64; else echo Linux; fi')
     # Any curl call means the binary path ran; fail it so the script falls back.
     _write_fake(bin_dir, "curl", f'echo "curl $*" >> "{log}"; exit 22')
-    _write_fake(bin_dir, "dailybot", 'echo "dailybot 9.9.9"')
+    if binary_installed:
+        # An ELF header is all the installer inspects to recognise the binary.
+        (bin_dir / "dailybot").write_bytes(b"\x7fELF" + b"\0" * 60)
+        (bin_dir / "dailybot").chmod(0o755)
+    else:
+        _write_fake(bin_dir, "dailybot", 'echo "dailybot 9.9.9"')
     for tool in with_tools:
         _write_fake(bin_dir, tool, f'echo "{tool} $*" >> "{log}"')
     return bin_dir, log
@@ -98,6 +116,15 @@ def test_binary_override_still_tries_the_binary(tmp_path: Path) -> None:
 
 def test_without_a_tool_manager_the_binary_is_tried_first(tmp_path: Path) -> None:
     bin_dir, log = _sandbox(tmp_path, with_tools=())
+    _run(bin_dir)
+    calls: str = log.read_text(encoding="utf-8")
+    assert calls.startswith("curl ")
+    assert "python3 -m pip install" in calls  # the fallback, recorded not run
+
+
+def test_existing_binary_is_updated_in_place(tmp_path: Path) -> None:
+    """Re-running the installer over a binary must not add a shadowed uv copy."""
+    bin_dir, log = _sandbox(tmp_path, with_tools=("uv",), binary_installed=True)
     _run(bin_dir)
     assert log.read_text(encoding="utf-8").startswith("curl ")
 
