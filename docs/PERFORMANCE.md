@@ -24,12 +24,13 @@ These are the budgets we enforce. They live here so a PR reviewer can cite them.
 | Stage | Budget | Why |
 |---|---|---|
 | Python interpreter startup | not ours to optimize | bounded by the user's interpreter (~10–30 ms typical) |
-| `dailybot_cli` import graph | **≤ 100 ms** cumulative | the import graph reaches `click`, `httpx`, `rich`; defer everything else to first-use |
+| `dailybot_cli` import graph | **≤ 100 ms** cumulative | `main.py` imports only `click` and `config`; root commands load on first use from `main.LAZY_COMMANDS` (see §6) |
 | Total wall (`time dailybot --version`) | **≤ 200 ms** on warm shell | what users notice |
 
 Anti-patterns that break the budget:
 
 - Importing `questionary` / `rich.Live` / `httpx.Client` at module top-level for a command that doesn't use them. Use **lazy imports inside the command callback**.
+- Importing a command module (or `display`, which pulls `api_client` → `httpx`) from `main.py`. Register a root command in `main.LAZY_COMMANDS` instead; `tests/lazy_commands_test.py` fails if `import dailybot_cli.main`, `--version` or resolving `hook` loads `httpx`, `rich` or `questionary`.
 - Performing **any** HTTP call from `main.py` or from a `Click` group's setup. Network only happens inside an explicit `command.callback`.
 - Reading `~/.config/dailybot/agents.json` from `main.py`. Auth resolution belongs inside `_resolve_agent_context`.
 
@@ -140,6 +141,32 @@ budgets are the server's — but a caller sizing a polling loop should know it, 
 - no Tasks command adds a retry; the bounded 429 backoff remains the only one;
 - `tasks changes` performs exactly one delta read per invocation (no `--follow`), so the
   published 240/min ceiling stays the caller's to manage.
+
+### 6. Root commands load on demand — measured 2026-12-16
+
+§5 recorded the import budget as exceeded by eager top-level imports. `main.py` imported
+every command module (and through them `httpx`, `rich`, `questionary`) before any command
+ran, so `--version` and every agent hook paid for the whole CLI. The root group now resolves
+commands from `LAZY_COMMANDS` on first use; `main.py` itself imports only `click` and
+`config`. Measured on Linux x86_64 (Python 3.11, uv tool install), 5 warm runs, mean:
+
+| Metric | Budget | Before | After |
+|---|---|---|---|
+| `dailybot_cli.main` import graph | **≤ 100 ms** | ~330 ms | **~48 ms** |
+| `dailybot --version` wall | **≤ 200 ms** | ~342 ms | **~83 ms** |
+| `dailybot hook activity` wall | **≤ 200 ms** (§4) | ~365 ms | **~92 ms** |
+| `dailybot hook session-start` wall | **≤ 200 ms** (§4) | ~347 ms | **~97 ms** |
+| `--version`, PyInstaller binary | — | ~575 ms | **~216 ms** |
+| `dailybot --help` wall | — | ~382 ms | ~374 ms (lists every command, so loads them all) |
+
+Two consequences to keep:
+
+- **The Linux binary must collect the package.** PyInstaller only follows static imports,
+  so the build passes `--collect-submodules dailybot_cli.commands`; without it the binary
+  answers `--version` and fails every command with `ModuleNotFoundError`.
+  `tests/lazy_commands_test.py` guards the flag in `release.yml`.
+- **A root command is reached through `cli.get_command(ctx, name)`**, not `cli.commands[name]`:
+  the dict holds only the commands already loaded.
 
 ## How we measure
 

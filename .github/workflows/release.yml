@@ -31,7 +31,7 @@ jobs:
             apt-get update && apt-get install -y binutils
             pip install pyinstaller
             pip install -e .
-            pyinstaller --onefile --name dailybot --clean dailybot_cli/main.py
+            pyinstaller --onefile --name dailybot --clean --collect-submodules dailybot_cli.commands dailybot_cli/main.py
           '
 
       - name: Upload artifact

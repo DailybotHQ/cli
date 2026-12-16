@@ -122,13 +122,16 @@ def my_thing(
 
 ### 4. Register the command
 
-If new top-level: `dailybot_cli/main.py`:
+If new top-level: add one entry to `LAZY_COMMANDS` in `dailybot_cli/main.py` — **do not** import the module at the top of `main.py` (that puts its imports on every invocation's start-up path, including agent hooks):
 
 ```python
-from dailybot_cli.commands.my_thing import my_thing  # add at top
-
-cli.add_command(my_thing)  # add near the other add_command lines
+LAZY_COMMANDS: dict[str, tuple[str, str]] = {
+    ...
+    "my-thing": ("dailybot_cli.commands.my_thing", "my_thing"),
+}
 ```
+
+The module must live under `dailybot_cli/commands/` (the Linux binary build collects that package), and add the name to `EXPECTED_COMMANDS` in `tests/lazy_commands_test.py`.
 
 If new subcommand of `agent`: it's already wired via the `@agent.command(name="my-thing")` decorator.
 

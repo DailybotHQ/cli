@@ -28,12 +28,12 @@ def test_each_group_renders_under_plan(runner: CliRunner, group: str) -> None:
 
 @pytest.mark.parametrize("group", GROUPS)
 def test_the_old_top_level_names_are_gone(runner: CliRunner, group: str) -> None:
-    assert group not in cli.commands  # type: ignore[attr-defined]
+    assert cli.get_command(click.Context(cli), group) is None
     assert runner.invoke(cli, [group, "--help"]).exit_code == 2
 
 
 def test_the_plan_root_mounts_every_group() -> None:
-    plan = cli.commands["plan"]  # type: ignore[attr-defined]
+    plan = cli.get_command(click.Context(cli), "plan")  # type: ignore[attr-defined]
     assert isinstance(plan, click.Group)
     assert set(GROUPS) <= set(plan.commands)
 

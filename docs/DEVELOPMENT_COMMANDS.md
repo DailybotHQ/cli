@@ -91,7 +91,7 @@ ls dist/   # dailybot_cli-X.Y.Z.tar.gz, dailybot_cli-X.Y.Z-py3-none-any.whl
 # NOTE: For broad compatibility, CI builds inside a glibc 2.31 container.
 # Locally on macOS, the result will be a Mach-O binary, not a Linux ELF.
 pip install pyinstaller
-pyinstaller --onefile --name dailybot --clean dailybot_cli/main.py
+pyinstaller --onefile --name dailybot --clean --collect-submodules dailybot_cli.commands dailybot_cli/main.py
 ls dist/dailybot
 ```
 
@@ -102,7 +102,7 @@ docker run --rm -v "$PWD":/src -w /src python:3.12-slim-bullseye sh -c '
   apt-get update && apt-get install -y binutils
   pip install pyinstaller
   pip install -e .
-  pyinstaller --onefile --name dailybot --clean dailybot_cli/main.py
+  pyinstaller --onefile --name dailybot --clean --collect-submodules dailybot_cli.commands dailybot_cli/main.py
 '
 ```
 
