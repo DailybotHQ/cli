@@ -3,7 +3,7 @@
 # Usage: curl -fsSL https://cli.dailybot.com/install.sh | bash
 #
 # macOS  → Homebrew (brew install dailybothq/tap/dailybot)
-# Linux  → Pre-built binary, fallback to pip
+# Linux  → uv/pipx when present, else pre-built binary, fallback to pip
 # Others → pip install
 
 set -euo pipefail
@@ -225,12 +225,19 @@ if [ "$OS" = "Linux" ]; then
         return 0
     }
 
-    if install_binary; then
+    # A machine that already has uv or pipx gets an isolated Python tool install
+    # instead of the binary: the self-extracting binary unpacks itself on every
+    # run (slower start, which agent hooks pay on each call), needs sudo for
+    # /usr/local/bin, and `dailybot upgrade` cannot update it in place.
+    # DAILYBOT_INSTALL_METHOD=binary keeps the binary.
+    if [ "${DAILYBOT_INSTALL_METHOD:-}" != "binary" ] && { has uv || has pipx; }; then
+        info "uv or pipx found; installing an isolated Python tool instead of the binary..."
+    elif install_binary; then
         finish
         exit 0
+    else
+        warn "Binary download failed. Falling back to pip..."
     fi
-
-    warn "Binary download failed. Falling back to pip..."
 fi
 
 # =============================================================================
