@@ -9,6 +9,25 @@ Do not edit it by hand — your edits will be overwritten on the next release.
 
 <!-- version list -->
 
+## v3.31.7 (2026-12-17)
+
+### Bug Fixes
+
+- **display**: Wrap the install path in the version panel instead of truncating it
+  ([`5dd3ccc`](https://github.com/DailybotHQ/cli/commit/5dd3ccc17baab4ecc7ea8087d2cabd550f9376ce))
+
+- **release**: Update an existing Linux binary in place; keep installer tests offline
+  ([`8f8be21`](https://github.com/DailybotHQ/cli/commit/8f8be212f8e99637d34911f7b26aad55c62450b2))
+
+### Performance Improvements
+
+- **cli**: Load root commands on demand
+  ([`dff5c34`](https://github.com/DailybotHQ/cli/commit/dff5c3408a13ced1c517e726183040c78edad00a))
+
+- **release**: Prefer uv or pipx over the Linux binary in install.sh
+  ([`07328a0`](https://github.com/DailybotHQ/cli/commit/07328a065722d8ea27a76daa3dde08dcb278b76b))
+
+
 ## v3.31.6 (2026-12-07)
 
 ### Bug Fixes
