@@ -4,6 +4,7 @@ import json
 from typing import Any, ClassVar
 from unittest.mock import MagicMock, patch
 
+import click
 import pytest
 from click.testing import CliRunner
 
@@ -147,7 +148,7 @@ class TestShortFlagsDoNotCollide:
     def test_no_short_flag_is_declared_twice(self, group: str, sub: str) -> None:
         from dailybot_cli.main import cli as root
 
-        command = root.commands["plan"].commands[group].commands[sub]  # type: ignore[attr-defined]
+        command = root.get_command(click.Context(root), "plan").commands[group].commands[sub]  # type: ignore[attr-defined]
         shorts: list[str] = [
             opt
             for param in command.params

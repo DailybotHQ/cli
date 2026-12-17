@@ -3,7 +3,7 @@
 # Usage: curl -fsSL https://cli.dailybot.com/install.sh | bash
 #
 # macOS  → Homebrew (brew install dailybothq/tap/dailybot)
-# Linux  → Pre-built binary, fallback to pip
+# Linux  → uv/pipx when present, else pre-built binary, fallback to pip
 # Others → pip install
 
 set -euo pipefail
@@ -16,6 +16,16 @@ MIN_PYTHON="3.10"
 # --- Helpers ---
 
 has() { command -v "$1" &>/dev/null; }
+
+# True when the dailybot already on PATH is the PyInstaller binary (an ELF file,
+# not a Python entry-point script). Re-running the installer must then update
+# that binary in place: a uv/pipx copy next to it would be shadowed by the old
+# binary wherever it comes first on PATH.
+has_binary_install() {
+    local existing
+    existing="$(command -v "$COMMAND" 2>/dev/null)" || return 1
+    [ "$(head -c 4 "$existing" 2>/dev/null)" = $'\x7fELF' ]
+}
 
 # True if version $1 >= version $2, compared as dotted version tokens via the
 # version-aware `sort -V` (GNU coreutils, always present on the Linux binary
@@ -166,7 +176,7 @@ if [ "$OS" = "Darwin" ]; then
 fi
 
 # =============================================================================
-# Linux → Binary download, fallback to pip
+# Linux → uv/pipx when present (no existing binary), else binary, fallback to pip
 # =============================================================================
 if [ "$OS" = "Linux" ]; then
     install_binary() {
@@ -225,16 +235,26 @@ if [ "$OS" = "Linux" ]; then
         return 0
     }
 
-    if install_binary; then
+    # A machine that already has uv or pipx gets an isolated Python tool install
+    # instead of the binary: the self-extracting binary unpacks itself on every
+    # run (slower start, which agent hooks pay on each call), needs sudo for
+    # /usr/local/bin, and `dailybot upgrade` cannot update it in place.
+    # DAILYBOT_INSTALL_METHOD=binary keeps the binary, and so does an existing
+    # binary install (see has_binary_install).
+    if [ "${DAILYBOT_INSTALL_METHOD:-}" != "binary" ] && ! has_binary_install \
+        && { has uv || has pipx; }; then
+        info "uv or pipx found; installing an isolated Python tool instead of the binary..."
+    elif install_binary; then
         finish
         exit 0
+    else
+        warn "Binary download failed. Falling back to pip..."
     fi
-
-    warn "Binary download failed. Falling back to pip..."
 fi
 
 # =============================================================================
-# Fallback: pip-based install (Linux fallback + Windows + other)
+# Python tool install: pipx → uv → pip (Linux with uv/pipx or failed binary,
+# Windows, other)
 # =============================================================================
 
 in_virtualenv() {

@@ -550,7 +550,8 @@ dailybot --api-url https://staging.dailybot.com login --email me@example.com
 # Build artifacts (release path — usually CI handles these)
 python -m build                            # sdist + wheel
 pyinstaller --onefile --name dailybot \
-  --clean dailybot_cli/main.py             # Linux binary
+  --clean --collect-submodules dailybot_cli.commands \
+  dailybot_cli/main.py                     # Linux binary (commands load lazily)
 ```
 
 See [docs/DEVELOPMENT_COMMANDS.md](docs/DEVELOPMENT_COMMANDS.md) for full reference.

@@ -450,10 +450,13 @@ def print_version_info(
     """
     table: Table = Table.grid(padding=(0, 2))
     table.add_column(justify="right", style="dim")
-    table.add_column()
+    # fold, not the default ellipsis: a long install path (a deep clone, a uv/pipx
+    # tool dir) is the one value a user copies from this panel, so it must wrap
+    # whole instead of losing its tail.
+    table.add_column(overflow="fold")
     table.add_row("Version:", f"[bold]{version}[/bold]")
     table.add_row("Python:", python_version)
-    table.add_row("Installed:", install_path)
+    table.add_row("Installed:", escape(install_path))
     table.add_row(
         "Release notes:",
         f"https://github.com/DailyBotHQ/cli/releases/tag/v{version}",

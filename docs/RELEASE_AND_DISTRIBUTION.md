@@ -4,7 +4,7 @@ The CLI ships through three channels:
 
 1. **PyPI** — Python users, CI pipelines (`pip install dailybot-cli`)
 2. **Homebrew tap** — macOS users (`brew install dailybothq/tap/dailybot`)
-3. **Linux x86_64 binary** — distros without a recent Python (`curl -fsSL https://cli.dailybot.com/install.sh | bash`)
+3. **Linux x86_64 binary** — distros without a recent Python (`curl -fsSL https://cli.dailybot.com/install.sh | bash`). When `uv` or `pipx` is installed, `install.sh` uses it instead (faster start-up, no sudo, `dailybot upgrade` works in place); `DAILYBOT_INSTALL_METHOD=binary` keeps the binary.
 4. **Windows PowerShell installer** — `install.ps1` for native Windows users (`irm https://cli.dailybot.com/install.ps1 | iex`). The script wraps `pipx` / `uv tool` / `pip --user` over a host-side Python 3.10+; there is no Windows `.exe` build today (WSL2 / Git Bash users can use `install.sh` instead).
 
 There are **three supported release flows**, in order of preference:
@@ -431,7 +431,7 @@ Wait ~30s for CDN propagation if you see the old version.
     apt-get update && apt-get install -y binutils
     pip install pyinstaller
     pip install -e .
-    pyinstaller --onefile --name dailybot --clean dailybot_cli/main.py
+    pyinstaller --onefile --name dailybot --clean --collect-submodules dailybot_cli.commands dailybot_cli/main.py
   '
   mv dist/dailybot dist/dailybot-linux-x86_64
   gh release create v<X.Y.Z> dist/dailybot-linux-x86_64 --generate-notes

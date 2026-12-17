@@ -14,6 +14,7 @@ import json
 from typing import Any
 from unittest.mock import MagicMock, patch
 
+import click
 import pytest
 from click.testing import CliRunner
 
@@ -167,7 +168,7 @@ class TestFlagWiringRenders:
     def test_every_subcommand_of_every_group_renders_help(
         self, runner: CliRunner, group: str
     ) -> None:
-        subs = list(cli.commands["plan"].commands[group].commands)  # type: ignore[attr-defined]
+        subs = list(cli.get_command(click.Context(cli), "plan").commands[group].commands)  # type: ignore[attr-defined]
         assert subs, f"{group} has no subcommands"
         for sub in subs:
             result = runner.invoke(cli, ["plan", group, sub, "--help"])
@@ -175,7 +176,9 @@ class TestFlagWiringRenders:
 
     @pytest.mark.parametrize("group", ["tasks", "task", "board", "project", "goal"])
     def test_no_short_flag_is_declared_twice_anywhere(self, group: str) -> None:
-        for sub, command in cli.commands["plan"].commands[group].commands.items():  # type: ignore[attr-defined]
+        for sub, command in (
+            cli.get_command(click.Context(cli), "plan").commands[group].commands.items()
+        ):  # type: ignore[attr-defined]
             shorts: list[str] = [
                 opt
                 for param in command.params

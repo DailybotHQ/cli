@@ -46,7 +46,7 @@ The Dailybot CLI is a **thin Click-based wrapper** around the Dailybot HTTP API.
 ## Module Responsibilities
 
 ### `dailybot_cli/main.py`
-The entry point. Defines the root `cli` Click group, the `--api-url` override, and `--version`. Registers the top-level commands (`login`, `logout`, `update`, `status`, `agent`, `config`, `checkin`, `form`, `kudos`, `user`). When invoked with no subcommand, drops into `commands/interactive.py::run_interactive`.
+The entry point. Defines the root `cli` Click group, the `--api-url` override, and `--version`. Registers the top-level commands by name in `LAZY_COMMANDS` (name → module, attribute); the root group imports a command's module only when that command is resolved, so `--version` and the agent hooks never load `httpx`, `rich` or `questionary` (see [PERFORMANCE.md §6](PERFORMANCE.md#6-root-commands-load-on-demand--measured-2026-12-16)). When invoked with no subcommand, drops into `commands/interactive.py::run_interactive`.
 
 **Key contract:** `--api-url` calls `set_api_url_override(...)` *before* any subcommand runs, so every subsequent `DailyBotClient()` picks up the overridden URL. The override is also exposed via `DAILYBOT_API_URL` env var.
 
@@ -186,7 +186,7 @@ The codebase uses modern Python typing throughout: `dict[str, Any]`, `list[dict[
 
 | You're adding… | Put it in… |
 |----------------|-----------|
-| A new command | `dailybot_cli/commands/<name>.py` + register in `main.py` |
+| A new command | `dailybot_cli/commands/<name>.py` + an entry in `main.LAZY_COMMANDS` |
 | A subcommand of `agent` | `dailybot_cli/commands/agent.py` (add to one of the sub-groups or as a top-level `@agent.command`) |
 | A new user-scoped command | Thin Click wrapper in `dailybot_cli/commands/<name>.py`, shared logic in `user_scoped_actions.py`, auth via `public_api_helpers.require_auth()` |
 | A new HTTP endpoint call | `dailybot_cli/api_client.py` (one method per endpoint) |

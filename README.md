@@ -58,6 +58,10 @@ pip install dailybot-cli==3.7.0
 curl -fsSL https://cli.dailybot.com/install.sh | bash
 ```
 
+If `uv` or `pipx` is installed, the script uses it instead of the binary: the
+CLI starts faster, installs without `sudo`, and `dailybot upgrade` updates it in
+place. To keep the binary anyway, run it with `DAILYBOT_INSTALL_METHOD=binary`.
+
 Pin a version with the `DAILYBOT_VERSION` environment variable **or** the
 `--version` flag — both do the same thing, so use whichever reads better. Each
 accepts an exact version or a `>=` minimum floor:

@@ -32,7 +32,7 @@ def _commands() -> Iterator[tuple[str, click.Command]]:
             yield " ".join(path), command
 
     for group in TASKS_GROUPS:
-        yield from walk(cli.commands["plan"].commands[group], [group])  # type: ignore[attr-defined]
+        yield from walk(cli.get_command(click.Context(cli), "plan").commands[group], [group])  # type: ignore[attr-defined]
 
 
 COMMANDS: list[tuple[str, click.Command]] = list(_commands())
