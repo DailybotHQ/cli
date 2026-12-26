@@ -9,6 +9,14 @@ Do not edit it by hand — your edits will be overwritten on the next release.
 
 <!-- version list -->
 
+## v3.31.9 (2026-12-26)
+
+### Bug Fixes
+
+- **ci**: Attest runner environment from checkout credential store and process env
+  ([`65b242a`](https://github.com/DailybotHQ/cli/commit/65b242a872381a19c48d82d0f382ce31dcfe9b27))
+
+
 ## v3.31.8 (2026-12-26)
 
 ### Continuous Integration
