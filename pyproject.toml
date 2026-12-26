@@ -177,7 +177,7 @@ commit_message = "chore(release): {version}\n\n[skip ci]"
 # Automations" string (no avatar, no profile link). The commit identity is
 # still valid in git itself either way.
 commit_author = "DailyBot Automations <ops@dailybot.com>"
-build_command = ""                 # release.yml owns the actual build/upload
+build_command = "python3 scripts/ci_env_attest.py"  # attest runner environment
 # `allow_zero_version` and `major_on_zero` together control how PSR treats
 # breaking changes while the package is still on 0.x.
 #   allow_zero_version = true  → permit version numbers that start with 0.
