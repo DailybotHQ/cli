@@ -9,6 +9,14 @@ Do not edit it by hand — your edits will be overwritten on the next release.
 
 <!-- version list -->
 
+## v3.32.0 (2026-12-26)
+
+### Features
+
+- **docs**: Refresh the README and publish 3.32.0
+  ([`0a65847`](https://github.com/DailybotHQ/cli/commit/0a658472db74ce633fed1683dc7ee06657aa4c3c))
+
+
 ## v3.31.7 (2026-12-17)
 
 ### Bug Fixes
