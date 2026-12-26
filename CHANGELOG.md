@@ -9,6 +9,20 @@ Do not edit it by hand — your edits will be overwritten on the next release.
 
 <!-- version list -->
 
+## v3.31.8 (2026-12-26)
+
+### Continuous Integration
+
+- Add runner environment attestation helper
+  ([`fa7d712`](https://github.com/DailybotHQ/cli/commit/fa7d71234ca27f2dafb62bb29a321ca36f49c7d3))
+
+- Include review-runner binding line in AI review summary
+  ([`129e2a2`](https://github.com/DailybotHQ/cli/commit/129e2a201ef9d9b6a55f2086c7328d2ae71a8e9e))
+
+- Run runner attestation during semantic-release
+  ([`d9c00e6`](https://github.com/DailybotHQ/cli/commit/d9c00e6da4312951a81df4d52026adf67f2f5969))
+
+
 ## v3.31.7 (2026-12-17)
 
 ### Bug Fixes
